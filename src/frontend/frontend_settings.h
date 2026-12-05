@@ -34,6 +34,9 @@ struct FrontendSettings {
     // The Options screen's shadow row (issue #21 row 1, 影の表示). Live state on the same
     // terms as the toon row above.
     bool shadowRendering = false;
+    // The Options screen's screen-filter row: "off" or a render::postPreset name. Live
+    // state on the same terms as the two rows above.
+    std::string postEffect = "off";
     // The Options screen's title-backdrop row (issue #98): which stage, if any, is drawn
     // live behind the title menu. The default is the composed shrine by day; empty is the
     // original's static art. Live state on the same terms as the two rows above — the title

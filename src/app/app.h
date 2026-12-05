@@ -102,6 +102,9 @@ struct Options {
     // The whole family lives in one Appearance, built by parseNprSpec below.
     render::Appearance npr{};
     bool        nprSet     = false;
+    // Screen-space post-processing (render/post_fx.h), built by parsePostSpec.
+    render::PostSettings post{};
+    bool        postSet    = false;
     // Stepped animation presentation (issue #25 experiment J): quantise the pose clock to
     // this many updates per second while the frame rate is untouched. 0 = off, and off is
     // the only state any existing capture is in.

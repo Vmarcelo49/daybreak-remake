@@ -175,6 +175,7 @@ bool UserSettings::operator==(const UserSettings& other) const {
            resolution == other.resolution &&
            toonRendering == other.toonRendering &&
            shadowRendering == other.shadowRendering &&
+           postEffect == other.postEffect &&
            titleBackdrop == other.titleBackdrop &&
            updateCheck == other.updateCheck && updateSkipVersion == other.updateSkipVersion &&
            volumes.master == other.volumes.master && volumes.music == other.volumes.music &&
@@ -221,6 +222,10 @@ bool storableTitleBackdrop(const std::string& value) {
     // not a directory xm::loadStage could be handed.
     if (value.size() != 7 || value.compare(0, 5, "stage") != 0) return false;
     return value[5] >= '0' && value[5] <= '9' && value[6] >= '0' && value[6] <= '9';
+}
+
+bool storablePostEffect(const std::string& value) {
+    return value == "off" || value == "on" || value == "soft" || value == "crisp";
 }
 
 bool storableSkipVersion(const std::string& value) {
@@ -317,7 +322,8 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
                 if (version != kSchemaVersion && version != kSchemaVersionLegacy &&
                     version != kSchemaVersionV2 && version != kSchemaVersionV3 &&
                     version != kSchemaVersionV4 && version != kSchemaVersionV5 && version != kSchemaVersionV6 &&
-                    version != kSchemaVersionV7 && version != kSchemaVersionV8) {
+                    version != kSchemaVersionV7 && version != kSchemaVersionV8 &&
+                    version != kSchemaVersionV9) {
                     error = "unsupported config version " + std::to_string(version) +
                             " (this build writes " + std::to_string(kSchemaVersion) + ")";
                     return false;
@@ -398,6 +404,9 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
                 const std::optional<bool> on = parseBool(value);
                 if (!on) warn("shadows: keeping the default");
                 else candidate.shadowRendering = *on;
+            } else if (key == "post") {
+                if (!storablePostEffect(value)) warn("post: '" + value + "' is not a filter, keeping off");
+                else candidate.postEffect = value;
             } else {
                 warn("ignoring unknown key '" + key + "'");
             }
@@ -541,6 +550,11 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
             "config version 8: migrated to " + std::to_string(kSchemaVersion) +
             " (update checks are on and no version is skipped; every stored value kept)");
         break;
+    case kSchemaVersionV9:
+        report.messages.push_back(
+            "config version 9: migrated to " + std::to_string(kSchemaVersion) +
+            " (the screen filter is off; every stored value kept)");
+        break;
     case kSchemaVersion:
         // A CURRENT document always carries the folder key — serialize() writes it even when
         // no folder is remembered — so its absence is a hand-edit or a lossy writer, and the
@@ -616,7 +630,11 @@ std::string serialize(const UserSettings& settings) {
         << "# The Options screen's shadow row (issue #21 row 1, 影の表示): every fighter's\n"
         << "# body and weapon are drawn once more into a light-space map that the stage\n"
         << "# samples, so the fighters cast a shadow on the ground.\n"
-        << "shadows = " << (settings.shadowRendering ? "true" : "false") << "\n\n";
+        << "shadows = " << (settings.shadowRendering ? "true" : "false") << "\n"
+        << "# The Options screen's screen-filter row: off, on, soft or crisp (background\n"
+        << "# blur, outlines, glow and colour; a port addition the original does not have).\n"
+        << "post = " << (storablePostEffect(settings.postEffect) ? settings.postEffect : "off")
+        << "\n\n";
 
     // A value this build would refuse to read back (a hand-edited non-stage name) is written
     // as empty, so the port's own output always round-trips.

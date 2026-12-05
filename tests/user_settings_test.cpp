@@ -592,6 +592,38 @@ int main() {
         checkInt("with one warning", 1, badReport.warnings);
     }
 
+    // v10 added [render] post, the screen-filter row. A v9 file keeps everything and shows
+    // no filter, which is what a v9 build drew.
+    std::printf("\n-- v10: a v9 file keeps everything and the screen filter is off\n");
+    {
+        settings::UserSettings out;
+        settings::LoadReport report;
+        std::string error;
+        check(settings::parse("version = 9\n[render]\ntoon = true\n[update]\ncheck = off\n",
+                              out, error, report),
+              "a v9 document loads: " + error);
+        check(out.toonRendering && !out.updateCheck, "its values are kept");
+        checkStr("the filter defaults to off", "off", out.postEffect);
+        checkInt("with no warning", 0, report.warnings);
+        check(!report.messages.empty() && report.messages[0].find("version 9") != std::string::npos,
+              "and the report says which version it migrated from");
+        for (const char* name : {"on", "soft", "crisp", "off"}) {
+            out.postEffect = name;
+            settings::UserSettings back;
+            check(parses(settings::serialize(out), back, error),
+                  std::string("post = ") + name + " round-trips: " + error);
+            checkStr("the filter comes back", name, back.postEffect);
+            check(back == out, "and nothing else moves");
+        }
+        settings::UserSettings bad;
+        settings::LoadReport badReport;
+        check(settings::parse(currentVersionLine() + "[game]\ninstall_dir =\n"
+                              "[render]\npost = sepia\n", bad, error, badReport),
+              "an unknown filter is a value error, not a rejected file: " + error);
+        checkStr("and the filter stays off", "off", bad.postEffect);
+        checkInt("with one warning", 1, badReport.warnings);
+    }
+
     std::printf("\n-- issue #36: a v3 file keeps every value and gains the game folder key\n");
     {
         // A v3 document as v3 wrote it — including the toon toggle ON, which is the value a

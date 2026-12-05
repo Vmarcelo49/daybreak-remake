@@ -42,6 +42,7 @@ void applyUserSettings(FrontendSettings& settings, const settings::UserSettings&
     settings.netLastHost = document.netLastHost;
     settings.netServer = document.netServer;
     settings.shadowRendering = document.shadowRendering;
+    settings.postEffect = document.postEffect;
     settings.titleBackdrop = document.titleBackdrop;
     settings.updateCheck = document.updateCheck;
     settings.updateSkipVersion = document.updateSkipVersion;
@@ -55,6 +56,7 @@ settings::UserSettings toUserSettings(const FrontendSettings& settings) {
     document.fullscreen = settings.fullscreen;
     document.toonRendering = settings.toonRendering;
     document.shadowRendering = settings.shadowRendering;
+    document.postEffect = settings.postEffect;
     document.titleBackdrop = settings.titleBackdrop;
     document.updateCheck = settings.updateCheck;
     document.updateSkipVersion = settings.updateSkipVersion;

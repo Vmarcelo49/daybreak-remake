@@ -92,29 +92,34 @@ xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = n
             attachFighterWeapon(scene, "P2", o.enemy, o.enemyWeapon, p2, sopt);
         }
         scene.source = o.stage;
-    } else if (!o.stage.empty()) {
-        scene = xm::loadStage(o.stage, sopt);
-    } else if (!o.character.empty()) {
-        appendCharacter(scene, o.character, sopt, o.weapon);
-        // A weapon rides a bone of the character, so it can only be attached once the
-        // character's rig exists.
-        const size_t ownerRig = firstCharacter(scene, 0);
-        if (o.animPlayer) {
-            // The browser exists to judge weapon-holding clips, so it gears the browsed
-            // character up the way every match path does: the same item-slot resolution and
-            // the same per-prop attachment (attachFighterWeapon). An empty --weapon means
-            // the character's slot-0 legal weapon, e.g. item 001 for Rena 0.
-            attachFighterWeapon(scene, "browser", o.character, o.weapon, ownerRig, sopt);
-        } else if (!o.weapon.empty()) {
-            std::string wspec;
-            int slot = 0;
-            splitSuffix(o.weapon, wspec, slot);
-            const xm::Model* rig = ownerRig < scene.models.size() ? &scene.models[ownerRig].model
-                                                                  : nullptr;
-            xm::Scene w = xm::loadWeapon(wspec, slot, rig, sopt);
-            for (xm::SceneModel& sm : w.models) {
-                sm.ownerRig = ownerRig;
-                scene.models.push_back(std::move(sm));
+    } else if (!o.stage.empty() || !o.character.empty()) {
+        // Stage and character compose into one scene: the stage as the backdrop and a
+        // single character standing in front of it. That combination is the capture
+        // vignette the graphic-effect explorations frame with --camera=charfront;
+        // versus/match keep placing their fighters through initVersus/initMatch.
+        if (!o.stage.empty()) scene = xm::loadStage(o.stage, sopt);
+        if (!o.character.empty()) {
+            appendCharacter(scene, o.character, sopt, o.weapon);
+            // A weapon rides a bone of the character, so it can only be attached once the
+            // character's rig exists.
+            const size_t ownerRig = firstCharacter(scene, 0);
+            if (o.animPlayer) {
+                // The browser exists to judge weapon-holding clips, so it gears the browsed
+                // character up the way every match path does: the same item-slot resolution and
+                // the same per-prop attachment (attachFighterWeapon). An empty --weapon means
+                // the character's slot-0 legal weapon, e.g. item 001 for Rena 0.
+                attachFighterWeapon(scene, "browser", o.character, o.weapon, ownerRig, sopt);
+            } else if (!o.weapon.empty()) {
+                std::string wspec;
+                int slot = 0;
+                splitSuffix(o.weapon, wspec, slot);
+                const xm::Model* rig = ownerRig < scene.models.size() ? &scene.models[ownerRig].model
+                                                                      : nullptr;
+                xm::Scene w = xm::loadWeapon(wspec, slot, rig, sopt);
+                for (xm::SceneModel& sm : w.models) {
+                    sm.ownerRig = ownerRig;
+                    scene.models.push_back(std::move(sm));
+                }
             }
         }
     } else if (!o.weapon.empty()) {
@@ -1162,6 +1167,19 @@ bool initScene(App& app) {
             m.evalPose(nullptr, 0.f, false, app.worlds[i]);
         }
     }
+    // Harness placement for the stage+character vignette: the single character stands on
+    // the stage's first spawn with the half turn placeVersusFighters gives P1, so the rig
+    // faces +Z and --camera=charfront sees the face with the stage behind. Set before the
+    // attachment loop below so a weapon rides the posed rig's bone like every other path.
+    if (!app.opts.versus && !app.opts.match && app.scene.env.present) {
+        for (size_t i = 0; i < app.scene.models.size(); ++i) {
+            if (app.scene.models[i].role != "character") continue;
+            app.modelMatrices[i] =
+                glm::translate(glm::mat4(1.f), app.scene.env.points[0]) *
+                glm::rotate(glm::mat4(1.f), glm::pi<float>(), glm::vec3(0.f, 1.f, 0.f));
+            break;
+        }
+    }
     // A weapon is placed by the owning character's attachment bone: the original hangs
     // them off Bip01_Prop1/Prop2 and draws nothing else for them (FUN_00433eb0).
     int rigIndex = -1;
@@ -1224,7 +1242,15 @@ bool initScene(App& app) {
     const glm::vec3 spawnEye = haveSpawn ? app.scene.env.points[0] : glm::vec3(0.f);
     const std::string mode = app.opts.camera;
     const float camDist = radius * 2.0f;
-    if (mode == "player" && haveSpawn) {
+    if (mode == "charfront") {
+        // Front close-up for the effect explorations: chest-height eye a fixed stand-off
+        // in front of the character, close enough that the figure fills the frame and the
+        // stage still reads behind it. The rig faces +Z after the placement's half turn,
+        // so the eye goes on +Z. Without env.dat the bounds centre stands in.
+        const glm::vec3 base = haveSpawn ? app.scene.env.points[0] : center;
+        app.target = base + glm::vec3(0.f, 95.f, 0.f);
+        app.eye    = base + glm::vec3(0.f, 105.f, 240.f);
+    } else if (mode == "player" && haveSpawn) {
         app.eye = spawnEye + glm::vec3(0.f, 320.f, 0.f);   // eye height above the spawn
     } else if (mode == "player") {
         std::fprintf(stderr, "[scene] --camera=player needs env.dat; framing bounds instead\n");
@@ -1279,6 +1305,9 @@ bool initScene(App& app) {
     // every field at the appearance's default and the renderer takes the same path it
     // took before this issue existed. `--npr=off` is the explicit form of that state.
     if (app.opts.nprSet) app.appearance.copyExperimentsFrom(app.opts.npr);
+    // The screen filter: --post= wins for the run, otherwise the Options row.
+    if (app.opts.postSet) app.appearance.post = app.opts.post;
+    else render::postPreset(ui::frontendSettings().postEffect, app.appearance.post);
 
     // Issue #32: the in-flight shot's own model is a scene model, so it joins the scene
     // here — after every path that parses a bullet file (initMatch for a standalone match,

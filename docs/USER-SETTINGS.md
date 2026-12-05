@@ -23,7 +23,7 @@ Delete the file to reset everything to its defaults; there is no separate reset 
 ## What is stored (schema version 9)
 
 ```ini
-version = 9
+version = 10
 
 [game]
 install_dir = /home/u/Games/Higurashi-Daybreak   # absolute; empty = none remembered
@@ -43,6 +43,7 @@ resolution = desktop          # or WxH, e.g. 1920x1080
 [render]
 toon = false                  # the Options screen's toon-rendering row (issue #21)
 shadows = false               # character shadow-map row (issue #21, row 1)
+post = off                    # the screen-filter row: off, on, soft or crisp
 
 [title]
 backdrop = stage03            # the stage drawn live behind the title menu (issue #98): stage03 (default) or stage13; empty is the original art
@@ -101,6 +102,13 @@ pad2_guid =
   was made in — a capture hashes exactly as it did before the pass existed — and the row
   flips it live through the same per-frame path as `toon`. `docs/SHADOWS.md`
   carries the recovery.
+* `[render] post` is the Options screen-filter row: `off`, `on` (shown as ANIME), `soft` or
+  `crisp`, the presets of `render::postPreset` (`src/render/post_fx.h`). Any other value warns
+  and stays `off`. It is a port addition with no original counterpart: background blur behind
+  the farthest fighter, a depth outline, glow, a colour grade and a vignette, applied to the
+  3D frame only (menus and HUD are drawn after it). Off is the default and renders exactly
+  as before the pass existed; the row flips it live through the same per-frame path as
+  `toon`, and `--post=` overrides it for one run.
 * `[render] toon` is the Options row 0 toggle: on means the character and weapon draws use
   the original's toon technique — an outline hull pass plus the effect's own
   `albedo * saturate(ramp + emissive − 0.1)` shading off the shipped
@@ -147,12 +155,14 @@ pad2_guid =
 | 5 | issue #21 row 1 added `[render] shadows` | migrated: every value kept, the language defaults to Japanese |
 | 6 | added `[game] language` | migrated: every value kept, `[network]` takes its defaults |
 | 7 | added `[network]`, for online play | migrated: every value kept, `[title]` takes the shipped default (the shrine by day; `backdrop = off` restores the original art) |
-| 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | current |
+| 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | migrated: every value kept, `[update]` takes its defaults (check on, nothing skipped) |
+| 9 | issue #100 added `[update] check` and `skip_version` | migrated: every value kept, `[render] post` takes its default (off) |
+| 10 | added `[render] post`, the screen filter | current |
 
 Migration is per document, never partial: the version line decides how the binding rows are
 read, and the next save writes the current version. The `[render]`, `[title]` and `[game]`
 sections themselves are read whatever the version line says, so a hand-edited file is not
-rejected for naming a key this build knows. A version this build cannot migrate (9 and up) is
+rejected for naming a key this build knows. A version this build cannot migrate (11 and up) is
 rejected whole. A migration never drops a stored value; the only thing an older file cannot
 carry is a key that did not exist yet, and that key takes this build's default — for
 `[title] backdrop` that is the shrine by day, so a v7 file opens on the live title

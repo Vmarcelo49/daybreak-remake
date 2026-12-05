@@ -267,6 +267,16 @@ int main() {
         CHECK(fromV7Report.warnings == 0);
         CHECK(fromV7.toonRendering && fromV7.titleBackdrop == "stage03");   // the shipped default
     }
+    // The screen-filter row's setting reaches the live state and comes back out of it.
+    {
+        settings::UserSettings document;
+        document.postEffect = "soft";
+        ui::FrontendSettings live;
+        ui::applyUserSettings(live, document);
+        CHECK(live.postEffect == "soft");
+        live.postEffect = "crisp";   // the Options row's step
+        CHECK(ui::toUserSettings(live).postEffect == "crisp");
+    }
     ui::FrontendSettings fresh;
     fresh.resolutions = settings.resolutions;
     fresh.resolutionIndex = 2;   // what the new display happened to default to

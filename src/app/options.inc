@@ -43,7 +43,7 @@ void usage() {
         "                     DX9 reference frame)\n"
         "  --frames=N         stop after N frames (0 = until the window closes)\n"
         "  --no-update-check  do not ask GitHub for a newer release this launch\n"
-        "  --camera=MODE      auto|player|front|top|bounds|arena\n"
+        "  --camera=MODE      auto|player|front|top|bounds|arena|charfront\n"
         "                     (default auto: the stage's spawn point when env.dat\n"
         "                     has one, else framed bounds)\n"
         "  --anim=N --time=S --dt=S   pose with animation set N, seek and step\n"
@@ -72,6 +72,14 @@ void usage() {
         "                       spec|nospec, spectint:<#rrggbb>, specstr:<f>   the G specular\n"
         "                       rim|norim, rimtint:<#rrggbb>, rimstr:<f>      the H rim\n"
         "                       outline:<f>       the recovered hull width x this (I)\n"
+        "  --post=<spec>      screen-space post-processing (render/post_fx.h), a port\n"
+        "                     rule, comma-separated and applied left to right. Off by\n"
+        "                     default, and off renders exactly as before:\n"
+        "                       on|off            the anime preset / no post pass\n"
+        "                       soft|crisp        the dreamier / the sharper preset\n"
+        "                       glow:<f> thresh:<f> clarity:<f> exposure:<f>\n"
+        "                       outline:<f> width:<px> dof:<f> haze:<f> vibrance:<f>\n"
+        "                       contrast:<f> split:<f> vignette:<f>\n"
         "  --pose-step=<n>    stepped pose presentation (experiment J): pose updates per\n"
         "                     second while the frame rate is untouched. 0 = off\n"
         "  --bench=<n>        with --out: render n frames of the same scene back to back,\n"
@@ -325,6 +333,46 @@ bool parseNprSpec(const std::string& spec, render::Appearance& a, std::string& e
     return true;
 }
 
+// --post=<spec>: the post pass's switches, in the --npr shape. A preset
+// (render::postPreset) sets every field, so `soft,vignette:0` is the soft preset without
+// its vignette. With the flag, the Options row's stored filter is ignored for the run.
+bool parsePostSpec(const std::string& spec, render::PostSettings& p, std::string& error) {
+    size_t pos = 0;
+    while (pos <= spec.size()) {
+        const size_t comma = spec.find(',', pos);
+        std::string item = spec.substr(pos, comma == std::string::npos ? std::string::npos
+                                                                      : comma - pos);
+        pos = comma == std::string::npos ? spec.size() + 1 : comma + 1;
+        if (item.empty()) continue;
+        std::string arg;
+        const size_t colon = item.find(':');
+        if (colon != std::string::npos) {
+            arg = item.substr(colon + 1);
+            item = item.substr(0, colon);
+        }
+        if (arg.empty() && render::postPreset(item, p)) continue;
+        const float value = (float)std::atof(arg.c_str());
+        p.enabled = true;
+        if (item == "glow") p.glow = value;
+        else if (item == "thresh") p.glowThreshold = value;
+        else if (item == "clarity") p.clarity = value;
+        else if (item == "exposure") p.exposure = value;
+        else if (item == "outline") p.outline = value;
+        else if (item == "width") p.outlineWidth = value;
+        else if (item == "dof") p.dof = value;
+        else if (item == "haze") p.haze = value;
+        else if (item == "vibrance") p.vibrance = value;
+        else if (item == "contrast") p.contrast = value;
+        else if (item == "split") p.split = value;
+        else if (item == "vignette") p.vignette = value;
+        else {
+            error = "--post: unknown modifier '" + item + "'";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool parseArgs(int argc, char** argv, Options& o, std::string& error) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -392,6 +440,10 @@ bool parseArgs(int argc, char** argv, Options& o, std::string& error) {
             }
             o.titleBackdrop = v;
             o.titleBackdropSet = true;
+        }
+        else if (!(v = val("--post=")).empty()) {
+            if (!parsePostSpec(v, o.post, error)) return false;
+            o.postSet = true;
         }
         else if (!(v = val("--npr=")).empty()) {
             if (!parseNprSpec(v, o.npr, error)) return false;
@@ -579,7 +631,7 @@ bool parseArgs(int argc, char** argv, Options& o, std::string& error) {
         error = "--rollback-stress and --net-stress are capture instruments: they need --out";
         return false;
     }
-    for (const char* mode : {"auto", "player", "front", "top", "bounds", "arena"})
+    for (const char* mode : {"auto", "player", "front", "top", "bounds", "arena", "charfront"})
         if (o.camera == mode) return true;
     error = "unknown --camera=" + o.camera;
     return false;

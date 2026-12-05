@@ -497,6 +497,8 @@ bool SceneRenderer::init(const gpu::Context& ctx, std::string& error) {
 }
 
 void SceneRenderer::shutdown() {
+    post_.shutdown();
+    postReady_ = false;
     for (Pipelines& p : pipelines_)
         for (auto& variants : p.slots)
             for (WGPURenderPipeline pipe : variants)
@@ -537,8 +539,10 @@ void SceneRenderer::shutdown() {
         b = nullptr;
     }
 
+    if (depthSampleView_) wgpuTextureViewRelease(depthSampleView_);
     if (depthView_) wgpuTextureViewRelease(depthView_);
     if (depthTex_) wgpuTextureRelease(depthTex_);
+    depthSampleView_ = nullptr;
     depthView_ = nullptr;
     depthTex_ = nullptr;
     depthWidth_ = depthHeight_ = 0;
@@ -1335,8 +1339,10 @@ void SceneRenderer::setAppearance(const Appearance& a) { appearance_ = a; }
 
 bool SceneRenderer::ensureDepth(uint32_t width, uint32_t height, std::string& error) {
     if (depthTex_ && depthWidth_ == width && depthHeight_ == height) return true;
+    if (depthSampleView_) wgpuTextureViewRelease(depthSampleView_);
     if (depthView_) wgpuTextureViewRelease(depthView_);
     if (depthTex_) wgpuTextureRelease(depthTex_);
+    depthSampleView_ = nullptr;
     depthView_ = nullptr;
     depthTex_ = nullptr;
 
@@ -1346,7 +1352,8 @@ bool SceneRenderer::ensureDepth(uint32_t width, uint32_t height, std::string& er
     // too, for the DX9 decal guard below (first decal to cover a pixel bumps it via
     // INCRSAT); depth values are identical to the old stencil-less texture.
     WGPUTextureDescriptor td = {};
-    td.usage = WGPUTextureUsage_RenderAttachment;
+    // TextureBinding too: the post pass samples it (depthSampleView_).
+    td.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     td.dimension = WGPUTextureDimension_2D;
     td.size = WGPUExtent3D{width, height, 1};
     td.format = WGPUTextureFormat_Depth24PlusStencil8;
@@ -1358,6 +1365,13 @@ bool SceneRenderer::ensureDepth(uint32_t width, uint32_t height, std::string& er
         return false;
     }
     depthView_ = wgpuTextureCreateView(depthTex_, nullptr);
+    WGPUTextureViewDescriptor sampleDesc = {};
+    sampleDesc.format = WGPUTextureFormat_Undefined;   // resolves to the aspect's own format
+    sampleDesc.dimension = WGPUTextureViewDimension_2D;
+    sampleDesc.mipLevelCount = 1;
+    sampleDesc.arrayLayerCount = 1;
+    sampleDesc.aspect = WGPUTextureAspect_DepthOnly;
+    depthSampleView_ = wgpuTextureCreateView(depthTex_, &sampleDesc);
     depthWidth_ = width;
     depthHeight_ = height;
     return true;
@@ -1873,6 +1887,35 @@ bool SceneRenderer::renderShadowCasters(const Target& target, const std::vector<
 
 bool SceneRenderer::renderImpl(const Target& target, const std::vector<ViewCamera>* views,
                                std::string& error) {
+    if (!appearance_.post.enabled) return renderScene(target, views, error);
+    if (!postReady_) {
+        if (!post_.init(device_, queue_, error)) return false;
+        postReady_ = true;
+    }
+    if (!post_.ensureTargets(target.width, target.height, error)) return false;
+    Target scene = target;
+    scene.colorView = post_.sceneView();
+    scene.format = PostFx::kSceneFormat;
+    if (!renderScene(scene, views, error)) return false;
+    // The focus is the farthest fighter in view: every character draw's entity origin,
+    // raised to about chest height, projected with the (first) view's camera. Effect
+    // instances are skipped, so a thrown prop cannot drag the focus across the arena.
+    const glm::mat4& viewProj = views ? (*views)[0].viewProj : camera_.viewProj;
+    float focusZ = 0.f;
+    for (const DrawItem& d : draws_) {
+        if (!d.toon || d.instance || !d.visible) continue;
+        const glm::vec4 clip = viewProj * d.model * glm::vec4(0.f, 90.f, 0.f, 1.f);
+        if (clip.w <= 0.f || std::abs(clip.x) > clip.w * 1.2f) continue;
+        const float depth = clip.z / clip.w;
+        if (depth <= 0.f || depth >= 1.f) continue;
+        focusZ = std::max(focusZ, 1.f / (1.f - depth));
+    }
+    return post_.apply(target.encoder, depthSampleView_, target.colorView, target.format,
+                       appearance_.post, focusZ, error);
+}
+
+bool SceneRenderer::renderScene(const Target& target, const std::vector<ViewCamera>* views,
+                                std::string& error) {
     if (!device_ || !drawGroup_) {
         error = "renderer has no scene";
         return false;

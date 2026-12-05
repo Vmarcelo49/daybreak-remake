@@ -79,6 +79,12 @@ namespace settings {
 // the original painting — so an upgraded file opens on the live title; `backdrop = off`
 // restores the painting. This is the one key whose default is not "what the older file
 // meant": the product's default changed, and the owner decided that.
+//
+// v9 (issue #100) added [update]: check and skip_version.
+//
+// v10 added [render] post, the Options screen's screen-filter row (render/post_fx.h). A
+// v9 file is MIGRATED additively and the key takes "off", which is what v9 showed.
+
 // The language a player who has not chosen gets, from the system's first language ("ja", "pt"...).
 // The empty sheet language is the game's own Japanese.
 inline std::string languageForLocale(const std::string& systemLanguage) { return systemLanguage == "ja" ? "" : "en"; }
@@ -86,7 +92,8 @@ inline std::string languageForLocale(const std::string& systemLanguage) { return
 // The project's own rendezvous server. The file leaves it out, so a new build can move it.
 inline constexpr char kDefaultServer[] = "64.181.172.230:3939";
 
-inline constexpr int kSchemaVersion = 9;
+inline constexpr int kSchemaVersion = 10;
+inline constexpr int kSchemaVersionV9 = 9;
 inline constexpr int kSchemaVersionV8 = 8;
 inline constexpr int kSchemaVersionV7 = 7;
 inline constexpr int kSchemaVersionV6 = 6;
@@ -147,6 +154,10 @@ struct UserSettings {
     // Off is the shipped default (DAT_006cfcea is zero-initialised) and the state every
     // banked capture was made in.
     bool        shadowRendering = false;
+    // The Options screen's screen-filter row: "off" or a render::postPreset name. A port
+    // rule with no original counterpart, so off is the default and every banked capture's
+    // state.
+    std::string postEffect = "off";
     // Which stage is drawn live behind the title menu (issue #98), as a stage directory
     // name ("stage03"). Default: the composed Furude shrine by day, which the owner kept
     // after judging it against the original's painting; empty is that painting
@@ -202,6 +213,10 @@ bool storableInstallDir(const std::string& value);
 // it reports a missing folder and falls back to the original art rather than failing the
 // launch, so this check stays syntactic.
 bool storableTitleBackdrop(const std::string& value);
+
+// --- the screen filter -------------------------------------------------------------
+// The names [render] post accepts, the same list render::postPreset knows.
+bool storablePostEffect(const std::string& value);
 
 // --- the updater (issue #100) ------------------------------------------------------
 // "X.Y.Z" or empty: what [update] skip_version accepts and what serialize() writes back.

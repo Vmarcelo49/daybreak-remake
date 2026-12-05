@@ -100,6 +100,7 @@ endif()
 # test below exercises.
 add_library(render STATIC
     src/render/scene_renderer.cpp
+    src/render/post_fx.cpp
     src/render/debug_prims.cpp)
 target_link_libraries(render PUBLIC runtime assets)
 

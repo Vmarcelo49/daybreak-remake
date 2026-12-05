@@ -21,6 +21,7 @@
 #include "render/xmodel_webgpu.h"
 #include "render/npr_normals.h"
 #include "render/shadow_map.h"
+#include "render/post_fx.h"
 
 namespace render {
 
@@ -282,6 +283,9 @@ struct Appearance {
     float      rimStrength = 0.30f;
     glm::vec3  rimTint{1.f, 1.f, 1.f};
     float      outlineScale = 1.f;        // recovered hull width × this (I), 1 = recovered
+    // Screen-space post-processing (render/post_fx.h), a port rule. Off by default, and
+    // off renders straight into the caller's target as before.
+    PostSettings post;
 
     // Copies the #25 experiment switches from `other` and NOTHING else: the recovered
     // row (toon) and the frame options (fog, unlit) are not part of this harness, and an
@@ -651,10 +655,13 @@ private:
     // draw uniform buffers. setScene() calls it to replace a scene, shutdown() to tear
     // one down; keeping it in one place is what stops the two release lists drifting.
     void releaseSceneResources();
+    // render()/renderViews(): the scene pass straight into the caller's target, or, with
+    // the appearance's post-processing on, into the post target and then through PostFx.
+    bool renderImpl(const Target&, const std::vector<ViewCamera>* views, std::string& error);
     // The shared scene pass. `views` null (or a single entry) is the single-view path:
     // camera_, cameraBuffer_, drawBuffer_ offset 0, no viewport/scissor calls. More than
     // one entry is the split-screen path, and needs ensureViewCameras().
-    bool renderImpl(const Target&, const std::vector<ViewCamera>* views, std::string& error);
+    bool renderScene(const Target&, const std::vector<ViewCamera>* views, std::string& error);
     // One camera uniform buffer + bind group per view cell, created on first use. Four
     // separate buffers rather than one strided buffer: an offset binding has to respect
     // the adapter's minUniformBufferOffsetAlignment, and separate buffers cannot get it
@@ -738,7 +745,13 @@ private:
 
     WGPUTexture     depthTex_ = nullptr;
     WGPUTextureView depthView_ = nullptr;
+    // The same depth as a depth-only view, which is what a shader may sample: the post
+    // pass reads it for its outline and background softening.
+    WGPUTextureView depthSampleView_ = nullptr;
     uint32_t        depthWidth_ = 0, depthHeight_ = 0;
+    // Post-processing (render/post_fx.h), set up on the first frame that asks for it.
+    PostFx          post_;
+    bool            postReady_ = false;
 
     xm::CameraUniform camera_{};
     Appearance        appearance_{};

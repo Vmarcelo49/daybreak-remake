@@ -19,20 +19,31 @@ namespace {
 // baked labels mixed faces with the runtime captions. Every word here is one face.
 constexpr int kKeyConfigBackRow = fnd::input::ActionCount;
 
-enum class OptionRow { Toon, Shadow, Fullscreen, Resolution, Language, TitleBackdrop, Updates, Master, Music, Voice, Sfx, Back, Count };
+enum class OptionRow { Toon, Shadow, Post, Fullscreen, Resolution, Language, TitleBackdrop, Updates, Master, Music, Voice, Sfx, Back, Count };
 constexpr int kOptionRowCount = (int)OptionRow::Count;
-// The SOUND block and BACK sit 34 and 6 lower than before the title-backdrop row existed
-// (issue #98): the extra GRAPHICS row does not fit above the heading otherwise.
-constexpr float kOptionY[kOptionRowCount] = {130, 164, 198, 232, 266, 300, 334, 392, 420, 448, 476, 506};
-constexpr float kSoundHeadingY = 368.f;
+// The GRAPHICS rows are 31 apart rather than 34 since the screen-filter row joined them:
+// eight rows and the SOUND block still have to end above the help line.
+constexpr float kOptionY[kOptionRowCount] = {128, 159, 190, 221, 252, 283, 314, 345, 400, 428, 456, 484, 514};
+constexpr float kSoundHeadingY = 376.f;
+// The screen-filter row's choices, in cycle order: the render::postPreset names and labels.
+constexpr const char* kPostEffects[] = {"off", "on", "soft", "crisp"};
+constexpr Words kPostEffectNames[] = {{"無効", "OFF"}, {"アニメ調", "ANIME"}, {"ソフト", "SOFT"}, {"くっきり", "CRISP"}};
+constexpr int kPostEffectCount = (int)(sizeof kPostEffects / sizeof kPostEffects[0]);
+static_assert(sizeof kPostEffectNames / sizeof kPostEffectNames[0] == kPostEffectCount);
+int postEffectIndex(const std::string& name) {
+    for (int i = 0; i < kPostEffectCount; ++i)
+        if (name == kPostEffects[i]) return i;
+    return 0;
+}
 constexpr Words kOptionNames[kOptionRowCount] = {
-    {"トゥーンレンダリング", "TOON SHADING"}, {"影の表示", "SHADOWS"}, {"画面モード", "SCREEN MODE"}, {"解像度", "RESOLUTION"}, {"言語", "LANGUAGE"},
+    {"トゥーンレンダリング", "TOON SHADING"}, {"影の表示", "SHADOWS"}, {"画面フィルター", "SCREEN FILTER"}, {"画面モード", "SCREEN MODE"}, {"解像度", "RESOLUTION"}, {"言語", "LANGUAGE"},
     {"タイトル背景", "TITLE BACKGROUND"}, {"アップデート", "UPDATES"},
     {"全体の音量", "MASTER"}, {"音楽の音量", "MUSIC"}, {"音声の音量", "VOICE"}, {"効果音の音量", "EFFECTS"}, {"終了", "BACK"},
 };
 constexpr Words kOptionHelp[kOptionRowCount] = {
     {"←→ でトゥーンレンダリングを切り替えます", "Left and right switch the cartoon outlines and shading."},
     {"←→ で影の表示を切り替えます", "Left and right switch the character shadows."},
+    {"←→ で画面フィルターを切り替えます", "Left and right pick a filter: background blur, outlines, glow and colour."},
     {"←→ で画面モードを切り替えます", "Left and right switch the window and fullscreen."},
     {"←→ で解像度を変更します", "Left and right change the resolution."},
     {"←→ で言語を切り替えます", "Left and right change the language of the menus and the HUD."},
@@ -88,6 +99,12 @@ public:
                 break;
             case OptionRow::Shadow:
                 settings.shadowRendering = !settings.shadowRendering;
+                break;
+            case OptionRow::Post:
+                // Live like the toon row: the renderer's appearance follows it next frame.
+                settings.postEffect = kPostEffects[(postEffectIndex(settings.postEffect) +
+                                                    (in.left ? kPostEffectCount - 1 : 1)) %
+                                                   kPostEffectCount];
                 break;
             case OptionRow::Fullscreen:
                 settings.fullscreen = !settings.fullscreen;
@@ -155,7 +172,7 @@ private:
         for (int i = 0; i < kOptionRowCount; ++i) {
             const float y = kOptionY[i];
             const bool selected = i == row_;
-            if (selected) batch.pushSolid({116, y - 6.f, 568, 34}, kHighlight);
+            if (selected) batch.pushSolid({116, y - 5.f, 568, 31}, kHighlight);
             if ((OptionRow)i == OptionRow::Back) {
                 centred(batch, say(kOptionNames[i]), 400, y, 20.f, selected ? kWhite : kPale);
                 continue;
@@ -165,6 +182,8 @@ private:
         const auto isRow = [&](OptionRow r) { return row_ == (int)r; };
         choice(batch, say(settings.toonRendering ? on : off), kOptionY[(int)OptionRow::Toon], isRow(OptionRow::Toon));
         choice(batch, say(settings.shadowRendering ? on : off), kOptionY[(int)OptionRow::Shadow], isRow(OptionRow::Shadow));
+        choice(batch, say(kPostEffectNames[postEffectIndex(settings.postEffect)]), kOptionY[(int)OptionRow::Post],
+               isRow(OptionRow::Post));
         choice(batch, say(settings.fullscreen ? Words{"フルスクリーン", "FULLSCREEN"} : Words{"ウィンドウ", "WINDOW"}),
                kOptionY[(int)OptionRow::Fullscreen], isRow(OptionRow::Fullscreen));
         char resolution[64];

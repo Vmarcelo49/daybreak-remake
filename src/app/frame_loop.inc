@@ -397,9 +397,13 @@ static SDL_AppResult appIterate(App* app) {
                                             : ui::frontendSettings().toonRendering;
         const bool shadows = app->opts.shadowsSet ? app->opts.shadows
                                                   : ui::frontendSettings().shadowRendering;
-        if (toon != app->appearance.toon || shadows != app->appearance.shadows) {
+        render::PostSettings post = app->appearance.post;
+        if (!app->opts.postSet) render::postPreset(ui::frontendSettings().postEffect, post);
+        if (toon != app->appearance.toon || shadows != app->appearance.shadows ||
+            post != app->appearance.post) {
             app->appearance.toon = toon;
             app->appearance.shadows = shadows;
+            app->appearance.post = post;
             app->renderer.setAppearance(app->appearance);
         }
     }
