@@ -24,6 +24,7 @@ Thumbs.db
 !binary_data/functions/*.json
 
 Higurashi-Daybreak/
+/psp-data/
 
 # Keep external reference bundles and generated analysis local. Reviewed code
 # adaptations may be tracked with attribution; original game assets never are.
