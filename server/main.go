@@ -90,13 +90,32 @@ func serve(ctx context.Context, conn *net.UDPConn, known *rooms, logger *serverL
 }
 
 func handle(conn *net.UDPConn, known *rooms, packet []byte, from netip.AddrPort, now time.Time, logger *serverLogger) {
-	req, ok := parseRequest(packet)
-	if !ok || !from.Addr().Unmap().Is4() {
+	if !from.Addr().Unmap().Is4() {
 		return
 	}
 	ip := from.Addr().Unmap().As4()
 	public := makeEndpoint(ip, from.Port())
 	send := func(to netip.AddrPort, answer []byte) { conn.WriteToUDPAddrPort(answer, to) }
+
+	// Relay data uses its own envelope and is never an answer-producing request. Unknown tokens,
+	// wrong sides, unbound peers, bad sources and over-limit traffic all disappear silently.
+	if len(packet) >= len(relayMagic) && [4]byte(packet[:4]) == relayMagic {
+		relay, ok := parseRelayPacket(packet)
+		if !ok {
+			return
+		}
+		to, ok := known.forwardRelay(relay, public, now)
+		if !ok {
+			return
+		}
+		conn.WriteToUDPAddrPort(packet, endpointAddr(to))
+		return
+	}
+
+	req, ok := parseRequest(packet)
+	if !ok {
+		return
+	}
 
 	switch req.kind {
 	case kindHost:
@@ -108,11 +127,22 @@ func handle(conn *net.UDPConn, known *rooms, packet []byte, from netip.AddrPort,
 			send(from, answerError(failVersion))
 			return
 		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
 		if !known.allowHost(ip, now) {
 			send(from, answerError(failTooManyTries))
 			return
 		}
-		hosted, why := known.host(req.clientID, req.secret, public, req.private, now)
+		info := hostInfo{
+			game:        req.game,
+			name:        req.name,
+			flags:       req.flags,
+			playersMax:  req.playersMax,
+			hasMetadata: req.playersMax != 0,
+		}
+		hosted, why := known.hostWithInfo(req.clientID, info, req.secret, public, req.private, now)
 		if why != 0 {
 			send(from, answerError(why))
 			return
@@ -126,18 +156,98 @@ func handle(conn *net.UDPConn, known *rooms, packet []byte, from netip.AddrPort,
 			send(from, answerError(failVersion))
 			return
 		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
 		if !known.allowJoin(ip, now) {
 			send(from, answerError(failTooManyTries))
 			return
 		}
-		found := known.find(req.code, now)
-		if found == nil {
-			send(from, answerError(failNoRoom))
+		found, why := known.join(req.code, req.game, req.clientID, now)
+		if why != 0 {
+			send(from, answerError(why))
 			return
 		}
 		logger.Debugf("join %s", req.code)
 		send(from, answerRoom(found.public, found.private, public))
 		send(endpointAddr(found.public), answerJoiner(public, req.private))
+	case kindList:
+		if req.version != protocolVersion {
+			send(from, answerError(failVersion))
+			return
+		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
+		if !known.allowList(ip, now) {
+			send(from, answerError(failTooManyTries))
+			return
+		}
+		page, why := known.listPage(req.game, req.rules, req.generation, req.page, now)
+		if why != 0 {
+			send(from, answerError(why))
+			return
+		}
+		send(from, answerList(page.generation, page.page, page.pages, page.count, page.flags, page.entries))
+	case kindSearch:
+		if req.version != protocolVersion {
+			send(from, answerError(failVersion))
+			return
+		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
+		if !known.allowSearch(ip, now) {
+			send(from, answerError(failTooManyTries))
+			return
+		}
+		action, count, ping, code, why := known.search(req.game, req.rules, req.clientID, now)
+		if why != 0 {
+			send(from, answerError(why))
+			return
+		}
+		send(from, answerSearch(action, count, ping, code))
+	case kindRules:
+		if req.version != protocolVersion {
+			send(from, answerError(failVersion))
+			return
+		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
+		// Rules/status shares the host budget: it authenticates with the host's secret too.
+		if !known.allowHost(ip, now) {
+			send(from, answerError(failTooManyTries))
+			return
+		}
+		if why := known.updateRules(req.game, req.clientID, req.secret, req.rules, req.hostPing, now); why != 0 {
+			send(from, answerError(why))
+			return
+		}
+		send(from, answerRulesAck())
+	case kindRelayBind:
+		if req.version != protocolVersion {
+			send(from, answerError(failVersion))
+			return
+		}
+		if !validGame(req.game) {
+			send(from, answerError(failBadRequest))
+			return
+		}
+		if !known.allowRelayBind(ip, now) {
+			send(from, answerError(failTooManyTries))
+			return
+		}
+		state, token, why := known.relayBind(req.code, req.game, req.clientID, req.role, req.secret, public, now)
+		if why != 0 {
+			send(from, answerError(why))
+			return
+		}
+		send(from, answerRelay(state, token))
 	}
 }
 
