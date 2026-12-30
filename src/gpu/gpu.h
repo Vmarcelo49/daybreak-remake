@@ -27,6 +27,7 @@ struct Swapchain {
     uint32_t          width          = 0;
     uint32_t          height         = 0;
     bool              supportsFifo   = false;
+    bool              stale          = false;  // must be configured again before the next frame
     int               formatCount    = 0;
     int               presentModeCount = 0;
 };
@@ -47,7 +48,10 @@ void destroyContext(Context&);
 // the original game has, and on the web it is the only mode there is.
 bool configureSwapchain(Context&, Swapchain&, uint32_t width, uint32_t height, std::string& error);
 
-bool beginFrame(Context&, Swapchain&, Frame&, std::string& error);
+// Skipped: the surface has no image to give now (a minimized window on Windows), and the frame
+// holds nothing to end. If the surface went out of date, `stale` is set as well.
+enum class FrameStart { Ready, Skipped, Failed };
+FrameStart beginFrame(Context&, Swapchain&, Frame&, std::string& error);
 bool endFrame(Context&, Swapchain&, Frame&);
 
 WGPUShaderModule createShaderModule(WGPUDevice, const char* wgsl);

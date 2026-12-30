@@ -287,23 +287,29 @@ bool configureSwapchain(Context& ctx, Swapchain& sc, uint32_t width, uint32_t he
     cfg.alphaMode = caps.alphaModeCount ? caps.alphaModes[0] : WGPUCompositeAlphaMode_Auto;
     cfg.presentMode = sc.presentMode;
     wgpuSurfaceConfigure(sc.surface, &cfg);
+    sc.stale = false;
 
     wgpuSurfaceCapabilitiesFreeMembers(caps);
     return true;
 }
 
-bool beginFrame(Context& ctx, Swapchain& sc, Frame& frame, std::string& error) {
+FrameStart beginFrame(Context& ctx, Swapchain& sc, Frame& frame, std::string& error) {
     WGPUSurfaceTexture st = {};
     wgpuSurfaceGetCurrentTexture(sc.surface, &st);
+    if (st.status == WGPUSurfaceGetCurrentTextureStatus_Timeout) return FrameStart::Skipped;
+    if (st.status == WGPUSurfaceGetCurrentTextureStatus_Outdated) {
+        sc.stale = true;
+        return FrameStart::Skipped;
+    }
     if (st.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
         st.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
         error = "surface texture not acquired (status " + std::to_string((int)st.status) + ")";
-        return false;
+        return FrameStart::Failed;
     }
     frame.texture = st.texture;
     frame.view = wgpuTextureCreateView(st.texture, nullptr);
     frame.encoder = wgpuDeviceCreateCommandEncoder(ctx.device, nullptr);
-    return true;
+    return FrameStart::Ready;
 }
 
 bool endFrame(Context& ctx, Swapchain& sc, Frame& frame) {

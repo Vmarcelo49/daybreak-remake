@@ -328,7 +328,36 @@ static SDL_AppResult applyFrontendInput(App& state, const ui::ScreenInput& in) {
     return SDL_APP_CONTINUE;
 }
 
+static SDL_AppResult frameDone(const App& app) {
+    return app.opts.frames > 0 && app.frames >= (uint64_t)app.opts.frames ? SDL_APP_SUCCESS
+                                                                          : SDL_APP_CONTINUE;
+}
+
+// Issue #130: a minimized window has no surface to draw into on Windows, and that must cost the
+// drawing only: the ticks, the audio and an online match keep running. The surface is configured
+// again only once the window is back, because wgpu-native panics when the driver refuses the
+// swapchain, and a minimized window's surface is 0x0.
+static bool refreshSurface(App& app) {
+    if (!app.sc.stale || (SDL_GetWindowFlags(app.window) & SDL_WINDOW_MINIMIZED)) return true;
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(app.window, &w, &h);
+    return w <= 0 || h <= 0 ||
+           gpu::configureSwapchain(app.ctx, app.sc, (uint32_t)w, (uint32_t)h, app.error);
+}
+
+static gpu::FrameStart beginWindowFrame(App& app, gpu::Frame& frame) {
+    const gpu::FrameStart start = app.sc.stale ? gpu::FrameStart::Skipped
+                                               : gpu::beginFrame(app.ctx, app.sc, frame, app.error);
+#if !defined(__EMSCRIPTEN__)
+    // No present means no vsync wait, so the loop would spin; half a logic tick keeps 60 Hz.
+    if (start == gpu::FrameStart::Skipped) SDL_Delay(8);
+#endif
+    return start;
+}
+
 static SDL_AppResult appIterate(App* app) {
+    // Before anything reads the surface size, so one frame never mixes two sizes.
+    if (!refreshSurface(*app)) return SDL_APP_FAILURE;
 
     // Rendering measures wall time; combat and menu frame counters use 60 Hz ticks.
     const double now = plat::now();
@@ -642,7 +671,9 @@ static SDL_AppResult appIterate(App* app) {
         }
 
         gpu::Frame frame;
-        if (!gpu::beginFrame(app->ctx, app->sc, frame, app->error)) return SDL_APP_FAILURE;
+        const gpu::FrameStart start = beginWindowFrame(*app, frame);
+        if (start == gpu::FrameStart::Failed) return SDL_APP_FAILURE;
+        if (start == gpu::FrameStart::Skipped) return frameDone(*app);
         if (backdropLive) {
             // The stage pass clears colour and depth itself (SceneRenderer::render), so the
             // black clear of the backdrop-free path is not used here.
@@ -882,11 +913,9 @@ static SDL_AppResult appIterate(App* app) {
         }
 
         gpu::Frame frame;
-        if (!gpu::beginFrame(app->ctx, app->sc, frame, app->error)) {
-            // A lost/outdated surface is recoverable in principle; for the foundation
-            // demo it is enough to stop cleanly rather than spin on a broken swapchain.
-            return SDL_APP_FAILURE;
-        }
+        const gpu::FrameStart start = beginWindowFrame(*app, frame);
+        if (start == gpu::FrameStart::Failed) return SDL_APP_FAILURE;
+        if (start == gpu::FrameStart::Skipped) return frameDone(*app);
         render::Target target;
         target.encoder = frame.encoder;
         target.colorView = frame.view;
@@ -991,7 +1020,9 @@ static SDL_AppResult appIterate(App* app) {
         wgpuQueueWriteBuffer(app->ctx.queue, app->uniformBuffer, 0, transform.m, sizeof(transform.m));
 
         gpu::Frame frame;
-        if (!gpu::beginFrame(app->ctx, app->sc, frame, app->error)) return SDL_APP_FAILURE;
+        const gpu::FrameStart start = beginWindowFrame(*app, frame);
+        if (start == gpu::FrameStart::Failed) return SDL_APP_FAILURE;
+        if (start == gpu::FrameStart::Skipped) return frameDone(*app);
 
         WGPURenderPassColorAttachment color = {};
         color.view = frame.view;
@@ -1015,8 +1046,7 @@ static SDL_AppResult appIterate(App* app) {
         if (!gpu::endFrame(app->ctx, app->sc, frame)) return SDL_APP_FAILURE;
     }
 
-    if (app->opts.frames > 0 && app->frames >= (uint64_t)app->opts.frames) return SDL_APP_SUCCESS;
-    return SDL_APP_CONTINUE;
+    return frameDone(*app);
 }
 
 static SDL_AppResult appEvent(App* app, SDL_Event* event) {
@@ -1128,8 +1158,8 @@ static SDL_AppResult appEvent(App* app, SDL_Event* event) {
             // viewport: the surface's back buffers are sized at configure time.
             const uint32_t w = (uint32_t)event->window.data1;
             const uint32_t h = (uint32_t)event->window.data2;
-            if (w && h && !gpu::configureSwapchain(app->ctx, app->sc, w, h, app->error))
-                return SDL_APP_FAILURE;
+            // refreshSurface does it, once the window is not minimized.
+            if (w && h) app->sc.stale = true;
             if (app->window && w && h) {
                 auto& settings = ui::frontendSettings();
                 settings.currentResolution = {static_cast<int>(w),static_cast<int>(h)};
