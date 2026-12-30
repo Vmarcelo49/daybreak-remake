@@ -559,12 +559,13 @@ private:
         uint32_t         paletteOffset = 0;
     };
 
-    // The scene's own draws, before instances: setEffectInstances() rebuilds draws_ from
-    // these so a frame with no instances costs exactly what it did before.
     size_t drawCapacity_ = 0;   // draws the uniform buffer currently holds (per view)
-    std::vector<DrawItem> baseDrawList_;   // setScene's own draws, for the fallback path
+    // draws_ is the scene's own draws, then the live instance copies; order_ is draws_' indices in
+    // submission order, by pass.
+    size_t baseDrawCount_ = 0;
+    std::vector<uint32_t> order_;
     int    baseEffects_ = 0, baseDecals_ = 0;   // setScene's counts, before instances
-    std::vector<DrawItem> drawTemplates_;
+    std::vector<DrawItem> drawTemplates_;       // instance-only models, never drawn on their own
     std::vector<EffectInstance> effectInstances_;
 
     // One uploaded image and the view onto it. A scoped owner rather than a pair of
@@ -741,6 +742,7 @@ private:
     WGPUTextureFormat  visionFormat_ = WGPUTextureFormat_Undefined;
     bool ensureVisionPipeline(WGPUTextureFormat format, std::string& error);
     void applyModelVisibility();
+    void orderDraws();
 
     WGPUTexture     depthTex_ = nullptr;
     WGPUTextureView depthView_ = nullptr;

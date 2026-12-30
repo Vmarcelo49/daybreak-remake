@@ -707,14 +707,14 @@ bool SceneRenderer::setScene(const xm::Scene& scene,
     meshes_.clear();
     palette_.clear();
     stats_ = Stats{};
-    // The instance sources are per-scene as well. drawTemplates_ holds this scene's draws plus
-    // its instance-only templates, and baseDrawList_ its no-instance fallback, so leaving them
-    // behind makes the next setEffectInstances() — the first live effect card — submit the
+    // The instance sources are per-scene as well. drawTemplates_ holds its instance-only templates,
+    // so leaving them behind makes the next setEffectInstances() — the first live effect card — submit the
     // PREVIOUS scene's records, whose vertex/index buffers were released a few lines above.
     // wgpu-native panics on the dead handle; before that the draw reads the wrong texture. A
     // rematch is exactly this path: a second match in the same process.
     drawTemplates_.clear();
-    baseDrawList_.clear();
+    baseDrawCount_ = 0;
+    order_.clear();
     effectInstances_.clear();
 
     std::vector<glm::mat4> meshPalette;
@@ -919,37 +919,18 @@ bool SceneRenderer::setScene(const xm::Scene& scene,
         return false;
     }
 
-    // Outline hulls first (issue #21: they belong behind the surfaces they surround),
-    // then opaque geometry, then the multiply decals over it, then additive effect
-    // cards last: decals are coplanar with the ground and must not occlude anything,
-    // and effect glows add over the shadowed ground rather than under it. The
-    // decal-after-opaque half reproduces the original's decal-pass-last order; the
-    // effect-last half is the renderer's choice, unverified against the original.
-    // (The original draws each character's hull immediately before that character's
-    // surface; depth testing makes the global order equivalent, and it keeps the pipeline
-    // switches to one per pass.) The instance-only templates are ordered with the base
-    // draws so an instance lands in the same pass group its model would have.
-    // Pass order is Outline, Opaque, Decal, Effect, EffectInvert. Built up back-to-front so
-    // each partition keeps the group it just placed at the end.
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) { return d.pass != Pass::EffectInvert; });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) {
-                              return d.pass == Pass::Outline || d.pass == Pass::Opaque ||
-                                     d.pass == Pass::Decal;
-                          });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) {
-                              return d.pass == Pass::Outline || d.pass == Pass::Opaque;
-                          });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) { return d.pass == Pass::Outline; });
-    // Only instances can carry EffectInvert (chosen at instance time), so the template list needs just its two groups.
-    std::stable_partition(drawTemplates_.begin(), drawTemplates_.end(),
-                          [](const DrawItem& d) { return d.pass != Pass::Effect; });
-    // The instance source of truth: the base draws in their final pass order, then the
-    // instance-only templates. Instance copies are appended after them (inside the Effect
-    // group, which is last).
+    // The pass order is the enum's. Outline hulls first (issue #21: they belong behind the surfaces
+    // they surround), then opaque geometry, then the multiply decals over it, then additive effect
+    // cards last: decals are coplanar with the ground and must not occlude anything, and effect
+    // glows add over the shadowed ground rather than under it. The decal-after-opaque half
+    // reproduces the original's decal-pass-last order; the effect-last half is the renderer's
+    // choice, unverified against the original. (The original draws each character's hull
+    // immediately before that character's surface; depth testing makes the global order
+    // equivalent, and it keeps the pipeline switches to one per pass.)
+    std::stable_sort(draws_.begin(), draws_.end(),
+                     [](const DrawItem& a, const DrawItem& b) { return a.pass < b.pass; });
+    baseDrawCount_ = draws_.size();
+    orderDraws();
     // Instance-only templates were counted by the per-draw stats above (texture/pass
     // bookkeeping happens before the push); a template is not a draw, so take them back
     // out and let setEffectInstances' copies stand for themselves.
@@ -965,8 +946,6 @@ bool SceneRenderer::setScene(const xm::Scene& scene,
         stats_.decals -= tDecals;
         stats_.effects -= tEffects;
     }
-    baseDrawList_ = draws_;
-    drawTemplates_.insert(drawTemplates_.end(), draws_.begin(), draws_.end());
     effectInstances_.clear();
     modelVisible_.clear();
 
@@ -1115,21 +1094,17 @@ bool SceneRenderer::ensureVisionPipeline(WGPUTextureFormat format, std::string& 
 void SceneRenderer::setTextureOverrides(const std::vector<TextureOverride>& overrides) {
     // FUN_0041f580 restores sources before applying this set's active intervals.
     // The key includes model instance, so two copies of one combo remain independent.
-    const auto apply = [&](std::vector<DrawItem>& draws) {
-        for (auto& draw : draws)
-            if (!draw.instance) draw.texture = draw.originalTexture;
-        for (const auto& change : overrides) {
-            if (change.modelIndex >= textureVariants_.size()) continue;
-            const auto& variants = textureVariants_[change.modelIndex];
-            const auto replacement = variants.find(change.replacement);
-            if (replacement == variants.end()) continue;
-            for (auto& draw : draws)
-                if (draw.modelIndex == change.modelIndex && draw.textureName == change.source)
-                    draw.texture = replacement->second;
-        }
-    };
-    apply(draws_);
-    apply(baseDrawList_);
+    for (auto& draw : draws_)
+        if (!draw.instance) draw.texture = draw.originalTexture;
+    for (const auto& change : overrides) {
+        if (change.modelIndex >= textureVariants_.size()) continue;
+        const auto& variants = textureVariants_[change.modelIndex];
+        const auto replacement = variants.find(change.replacement);
+        if (replacement == variants.end()) continue;
+        for (auto& draw : draws_)
+            if (draw.modelIndex == change.modelIndex && draw.textureName == change.source)
+                draw.texture = replacement->second;
+    }
 }
 
 void SceneRenderer::updateDynamicMesh(size_t modelIndex, const xm::Vertex* vertices,
@@ -1139,9 +1114,6 @@ void SceneRenderer::updateDynamicMesh(size_t modelIndex, const xm::Vertex* verti
         wgpuQueueWriteBuffer(queue_, draw.vbuf, 0, vertices, count * sizeof(xm::Vertex));
         draw.indexCount = indexCount;
     }
-    for (auto& draw : baseDrawList_)
-        if (draw.modelIndex == modelIndex && draw.pass != Pass::Outline)
-            draw.indexCount = indexCount;
 }
 
 bool SceneRenderer::ensureDrawCapacity(size_t draws, std::string& error) {
@@ -1209,9 +1181,8 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
     // match an animated card — its predicate requires both sides to carry no pose — so a frame
     // with posed cards rebuilds the list, which it has to anyway: the pose changed.)
     for (EffectInstance& stored : effectInstances_) stored.poseWorld = nullptr;
-    draws_ = baseDrawList_;
-    applyModelVisibility();
-    draws_.reserve(drawTemplates_.size() + instances.size());
+    // The scene's own draws stay; last frame's copies after them go.
+    draws_.erase(draws_.begin() + static_cast<std::ptrdiff_t>(baseDrawCount_), draws_.end());
     palette_.resize(basePaletteSize_);
     for (const EffectInstance& e : instances) {
         std::vector<std::pair<uint32_t,uint32_t>> offsets;
@@ -1233,9 +1204,17 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
                 palette_.insert(palette_.end(),meshPalette.begin(),meshPalette.end());
             }
         }
-        for (const DrawItem& t : drawTemplates_) {
-            if ((int)t.modelIndex != e.modelIndex) continue;
-            DrawItem d = t;
+        // A copy starts from an instance-only template or from the scene's own draw of the model,
+        // as setScene built it: hidden attachments and texture swaps do not carry over.
+        for (size_t source = 0; source < drawTemplates_.size() + baseDrawCount_; ++source) {
+            const bool own = source >= drawTemplates_.size();
+            const DrawItem& from = own ? draws_[source - drawTemplates_.size()] : drawTemplates_[source];
+            if ((int)from.modelIndex != e.modelIndex) continue;
+            DrawItem d = from;
+            d.visible = true;
+            if (d.pass != Pass::Outline) d.texture = d.originalTexture;
+            const uint32_t sourcePalette = d.paletteOffset;
+            const bool sourceBillboard = d.billboard;
             d.model = e.model;
             d.instance = true;
             if (e.renderMode >= 0) {
@@ -1261,7 +1240,7 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
                 // Cases 2/4 set ZWRITEENABLE (0x0e) to 0 and leave ZENABLE (0x07) alone, so
                 // they are still hidden by what stands in front of them.
                 const bool additive = e.renderMode == 2 || e.renderMode == 4;
-                d.pass = additive || t.cardQuad ? Pass::Effect : Pass::Opaque;
+                d.pass = additive || d.cardQuad ? Pass::Effect : Pass::Opaque;
                 d.flags &= ~xm::kDrawUnlit;
                 if (e.renderMode == 3 || e.renderMode == 4) d.flags |= xm::kDrawUnlit;
             }
@@ -1269,37 +1248,22 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
             if (e.toon) d.toon = true;
             d.owner = e.owner;
             for (const auto& offset : offsets)
-                if (offset.first == t.paletteOffset) d.paletteOffset = offset.second;
-            if (t.modelIndex < textureVariants_.size())
+                if (offset.first == sourcePalette) d.paletteOffset = offset.second;
+            if (d.modelIndex < textureVariants_.size())
                 for (const auto& change : e.textures) {
-                    const auto replacement = textureVariants_[t.modelIndex].find(change.second);
-                    if (change.first == t.textureName && replacement != textureVariants_[t.modelIndex].end())
+                    const auto replacement = textureVariants_[d.modelIndex].find(change.second);
+                    if (change.first == d.textureName && replacement != textureVariants_[d.modelIndex].end())
                         d.texture = replacement->second;
                 }
             // The per-mesh verdict still has the last word: a ground-plane card is never
             // yawed (classifyBillboard), and an instance that opts out is never yawed
             // either. `billboard` is only consulted for Effect-pass draws, so an instance
             // of any other pass is unaffected.
-            d.billboard = t.billboard && e.billboard;
-            draws_.push_back(d);
+            d.billboard = sourceBillboard && e.billboard;
+            draws_.push_back(d);   // may move draws_: `from` is not used past here
         }
     }
-    // The per-instance copies were appended in instance order, and a later one can be Opaque,
-    // so the pass grouping has to be re-established over the whole list, not just the base
-    // draws: a solid shot copy drawn after a card would otherwise paint over it.
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) { return d.pass != Pass::EffectInvert; });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) {
-                              return d.pass == Pass::Outline || d.pass == Pass::Opaque ||
-                                     d.pass == Pass::Decal;
-                          });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) {
-                              return d.pass == Pass::Outline || d.pass == Pass::Opaque;
-                          });
-    std::stable_partition(draws_.begin(), draws_.end(),
-                          [](const DrawItem& d) { return d.pass == Pass::Outline; });
+    orderDraws();
     int instEffects = 0, instDecals = 0;
     for (const DrawItem& d : draws_)
         if (d.instance) {
@@ -1315,11 +1279,20 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
         // submit a draw list the uniform buffer cannot describe.
         std::fprintf(stderr, "[render] effect instances dropped: %s\n", error.c_str());
         effectInstances_.clear();
-        draws_ = baseDrawList_;   // the scene's own draws, with no instance copies
-        applyModelVisibility();
+        draws_.erase(draws_.begin() + static_cast<std::ptrdiff_t>(baseDrawCount_), draws_.end());
+        orderDraws();
         palette_.resize(basePaletteSize_);
     }
     wgpuQueueWriteBuffer(queue_,paletteBuffer_,0,palette_.data(),palette_.size()*sizeof(glm::mat4));
+}
+
+void SceneRenderer::orderDraws() {
+    order_.resize(draws_.size());
+    for (size_t i = 0; i < order_.size(); ++i) order_[i] = static_cast<uint32_t>(i);
+    // Stable, so within a pass the scene's draws come first and the instances keep their order: a
+    // solid shot copy added after a card must not paint over it.
+    std::stable_sort(order_.begin(), order_.end(),
+                     [this](uint32_t a, uint32_t b) { return draws_[a].pass < draws_[b].pass; });
 }
 
 void SceneRenderer::setCamera(const glm::mat4& viewProj) { camera_.viewProj = viewProj; }
@@ -2072,7 +2045,7 @@ bool SceneRenderer::renderScene(const Target& target, const std::vector<ViewCame
         // No pipeline bound in this view yet; the first draw always binds one.
         std::optional<Pass> current;
         bool currentNpr = false;
-        for (size_t i = 0; i < draws_.size(); ++i) {
+        for (const uint32_t i : order_) {
             const DrawItem& d = draws_[i];
             // The outline hulls are queued with the scene but submitted only when the
             // toon state is on (issue #21): with it off this loop issues exactly the
