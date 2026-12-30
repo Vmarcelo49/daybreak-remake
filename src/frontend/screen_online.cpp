@@ -101,7 +101,10 @@ public:
         address_ = settings.netLastHost;
         server_ = settings.netServer;
         port_ = std::to_string(settings.netPort);
+        // A match left from its pause key, or one that never connected, comes straight here: the
+        // lobby that zeroes the count is skipped, and offline screens would still wait for peers.
         state_.online.reset();
+        state_.onlineHumans = 0;
     }
     bool loaded() const { return face_.atlasTexture() >= 0; }
     const char* name() const override { return "netplay"; }
