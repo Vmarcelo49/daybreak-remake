@@ -664,7 +664,7 @@ static void placeFxCards(App& app) {
         // does the same — one instance per resolved point, in the fighter's model space,
         // which is where a bone-attached weapon already goes. See render/aura_attach.h for
         // the enumeration that settles the instance count.
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < app.battle->fighter_count(); ++i) {
             const game::FighterView& f = app.battle->fighter(i);
             if (!f.aura_active()) continue;
             // FUN_004205e0 selects the aura card by the wire mode value — 0, 1,
@@ -1219,7 +1219,7 @@ static void fillMatchCubes(App& app) {
     if (!app.opts.debugPrims) return;   // the real aura card is the default view
     // The aura cube: the reference render's second, additive cube pass, drawn in the
     // fighter's own space: its local centre through the fighter's model matrix.
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < app.battle->fighter_count(); ++i) {
         const game::FighterView& f = app.battle->fighter(i);
         if (!f.aura_active()) continue;
         const glm::vec3 at = glm::vec3(f.modelMatrix() * glm::vec4(f.aura_center_local(), 1.f));
