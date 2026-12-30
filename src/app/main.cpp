@@ -500,7 +500,9 @@ static SDL_AppResult applyPauseChoice(App& app, gameplay::PauseChoice choice) {
             return SDL_APP_CONTINUE;
         case gameplay::PauseChoice::ReturnToSelection:
             resumeBattle(app);
-            leaveBattleTo(app, ui::ScreenId::Select);
+            // A story fight's selection is its team choice. The versus screen would leave the story
+            // on, and the next match would count as its fight.
+            leaveBattleTo(app, app.frontend.story.active ? ui::ScreenId::StoryTeam : ui::ScreenId::Select);
             std::printf("[pause] return to selection\n");
             return SDL_APP_CONTINUE;
         case gameplay::PauseChoice::Quit:
