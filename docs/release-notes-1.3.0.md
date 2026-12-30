@@ -62,3 +62,10 @@ is not changed.
 
 - Windows: `%APPDATA%\daybreak-decomp\`
 - Linux: `~/.config/daybreak-decomp/`
+
+## SHA-256
+
+```
+f12ca96b42a3d36ac1248d91abc23e6d4e3329db4d96bc8e65555355baa047d6  daybreak-1.3.0-linux-x86_64.tar.gz
+5295f8bb07ccecc5bf419b74fcd83d88a568e1179b3500b0b12bf43e5bc84501  daybreak-1.3.0-193be328-windows-x86_64.zip
+```
