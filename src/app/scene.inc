@@ -44,6 +44,16 @@ static size_t firstCharacter(const xm::Scene& scene, size_t from) {
     return scene.models.size();
 }
 
+// The rig a prop hangs from. A weapon is appended right after its rig, so in a scene that does not
+// say, the nearest character before it is the owner.
+static size_t propRig(const xm::Scene& scene, size_t prop) {
+    const size_t owner = scene.models[prop].ownerRig;
+    if (owner < scene.models.size() && scene.models[owner].role == "character") return owner;
+    for (size_t i = prop; i-- > 0;)
+        if (scene.models[i].role == "character") return i;
+    return scene.models.size();
+}
+
 // Forward declaration: defined beside loadWeaponDefinition below, used by the
 // scene assembly here so a fighter without an explicit weapon still gears up.
 static void attachFighterWeapon(xm::Scene& scene, const std::string& label,
@@ -271,14 +281,14 @@ static void placeVersusFighters(App& app, const glm::vec3& p1, const glm::vec3& 
     for (size_t i = 0; i < app.scene.models.size(); ++i) {
         const xm::SceneModel& sm = app.scene.models[i];
         if (sm.attachFrame < 0) continue;
-        if (app.p1Rig >= app.worlds.size() ||
-            (size_t)sm.attachFrame >= app.worlds[app.p1Rig].size()) {
+        const size_t rig = propRig(app.scene, i);
+        if (rig >= app.worlds.size() || (size_t)sm.attachFrame >= app.worlds[rig].size()) {
             std::fprintf(stderr, "[scene] %s: attachment frame %d unusable, drawing at the origin\n",
                          sm.source.c_str(), sm.attachFrame);
             continue;
         }
-        app.modelMatrices[i] =
-            app.modelMatrices[app.p1Rig] * app.worlds[app.p1Rig][(size_t)sm.attachFrame];    }
+        app.modelMatrices[i] = app.modelMatrices[rig] * app.worlds[rig][(size_t)sm.attachFrame];
+    }
     app.renderer.setModelMatrices(app.modelMatrices);
     applyWeaponVisibility(app);
 }

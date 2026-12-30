@@ -26,13 +26,7 @@ static void applyWeaponVisibility(App& app) {
     for (size_t i = 0; i < app.scene.models.size(); ++i) {
         const xm::SceneModel& sm = app.scene.models[i];
         if (sm.propId < 0 || sm.attachFrame < 0) continue;   // not a weapon attachment
-        size_t owner = sm.ownerRig;
-        if (owner >= app.scene.models.size() || app.scene.models[owner].role != "character") {
-            // Weapons are appended directly after their rig, so the nearest preceding
-            // character model is the owner in an unlabelled scene.
-            for (size_t j = i; j-- > 0;)
-                if (app.scene.models[j].role == "character") { owner = j; break; }
-        }
+        const size_t owner = propRig(app.scene, i);
         for (size_t fighter = 0; fighter < fighters && fighter < 4; ++fighter)
             if (app.matchRig[fighter] == owner) {
                 const auto& f = app.battle->fighter(static_cast<int>(fighter));
@@ -295,14 +289,10 @@ static void placeMatchFighters(App& app) {
     for (size_t i = 0; i < app.scene.models.size(); ++i) {
         const xm::SceneModel& sm = app.scene.models[i];
         if (sm.attachFrame < 0) continue;
-        size_t rig = app.matchRig[0];
-        int owner = 0;
-        for (int fighter = 1; fighter < app.battle->fighter_count(); ++fighter)
-            if (app.matchRig[fighter] < i && app.matchRig[fighter] > rig) {
-                rig = app.matchRig[fighter];
-                owner = fighter;
-            }
-        placeAttachedProp(app, i, rig, app.battle->fighter(owner).item_model_hand(sm.propId));
+        const size_t rig = propRig(app.scene, i);
+        for (int fighter = 0; fighter < app.battle->fighter_count(); ++fighter)
+            if (app.matchRig[fighter] == rig)
+                placeAttachedProp(app, i, rig, app.battle->fighter(fighter).item_model_hand(sm.propId));
     }
     app.renderer.setModelMatrices(app.modelMatrices);
     applyWeaponVisibility(app);
