@@ -85,8 +85,8 @@ namespace settings {
 // v10 added [render] post, the Options screen's screen-filter row (render/post_fx.h). A
 // v9 file is MIGRATED additively and the key takes "off", which is what v9 showed.
 //
-// v11 added [display] vsync and frame_limit. A v10 file is MIGRATED additively: vsync on and
-// no limit, which is how v10 ran.
+// v11 added [display] vsync and frame_limit, and [game] discord. A v10 file is MIGRATED
+// additively: vsync on and no limit, which is how v10 ran, and the Discord status on.
 
 // The language a player who has not chosen gets, from the system's first language ("ja", "pt"...).
 // The empty sheet language is the game's own Japanese.
@@ -147,6 +147,7 @@ struct UserSettings {
     // Which assets/locale/<language>.txt labels the sheets. "ja" is the game's own text, and empty
     // means the player has not chosen, so it follows the system (languageForLocale).
     std::string language;
+    bool        discordStatus = true;    // say on Discord what is being played, when it runs
     std::string playerName = "PLAYER";   // plain ASCII, what other players see
     int         netPort = 37564;         // the original's (docs/game-spec.md)
     int         netInputDelay = 2;       // frames, 0..8

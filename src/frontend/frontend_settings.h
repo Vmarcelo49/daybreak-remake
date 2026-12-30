@@ -20,6 +20,7 @@ struct FrontendSettings {
     // The vsync and frame-limit rows. Live state: the frame loop reads both every frame.
     bool vsync = true;
     int frameLimit = 0;   // frames per second; 0 is no limit
+    bool discordStatus = true;   // the Discord status row (app/activity.h)
     // The game folder a run opened (issue #36). NOT a UI field and never drawn: it rides
     // along here because the host rebuilds the persisted document from this live state
     // every frame (toUserSettings), and a field that does not come back would be erased by

@@ -282,9 +282,11 @@ int main() {
         settings::UserSettings document;
         document.vsync = false;
         document.frameLimit = 144;
+        document.discordStatus = false;
         ui::FrontendSettings live;
         ui::applyUserSettings(live, document);
-        CHECK(!live.vsync && live.frameLimit == 144);
+        CHECK(!live.vsync && live.frameLimit == 144 && !live.discordStatus);
+        CHECK(!ui::toUserSettings(live).discordStatus);
         CHECK(!ui::toUserSettings(live).vsync && ui::toUserSettings(live).frameLimit == 144);
     }
     ui::FrontendSettings fresh;

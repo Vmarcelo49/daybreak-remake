@@ -471,6 +471,11 @@ struct App {
     FramePacer pacer;
     FrameSpread frameSpread;
     FrameLimiter frameLimiter;
+#if !defined(__EMSCRIPTEN__)
+    std::unique_ptr<plat::Discord> discord;   // interactive runs only, so no test or capture is shown
+    plat::Activity activity;
+    double activityDue = 0.0;
+#endif
     fnd::input::TickInput pendingInput[4];
     fnd::input::PlayerState tickInput[4], scriptInput;
     game::FighterPose previousFighter[4];

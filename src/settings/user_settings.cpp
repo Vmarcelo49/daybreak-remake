@@ -170,7 +170,7 @@ UserSettings::UserSettings() {
 }
 
 bool UserSettings::operator==(const UserSettings& other) const {
-    return playerName == other.playerName && netPort == other.netPort && netInputDelay == other.netInputDelay &&
+    return playerName == other.playerName && discordStatus == other.discordStatus && netPort == other.netPort && netInputDelay == other.netInputDelay &&
            netLastHost == other.netLastHost && netServer == other.netServer && installDir == other.installDir && language == other.language && fullscreen == other.fullscreen &&
            resolution == other.resolution &&
            vsync == other.vsync && frameLimit == other.frameLimit &&
@@ -341,7 +341,11 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
             // remembered" spelling — the one serialize() writes for a fresh document — so
             // it is not a warning; a relative or over-long folder is a value error for
             // this key (the folder stays unchosen, every other key still applies).
-            if (key == "install_dir") {
+            if (key == "discord") {
+                const std::optional<bool> on = parseBool(value);
+                if (!on) warn("discord: keeping the default");
+                else candidate.discordStatus = *on;
+            } else if (key == "install_dir") {
                 sawInstallDir = true;
                 if (value.empty()) {
                     candidate.installDir.clear();
@@ -570,7 +574,7 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
     case kSchemaVersionV10:
         report.messages.push_back(
             "config version 10: migrated to " + std::to_string(kSchemaVersion) +
-            " (vsync is on with no frame limit; every stored value kept)");
+            " (vsync is on with no frame limit, and the Discord status is on; every stored value kept)");
         break;
     case kSchemaVersion:
         // A CURRENT document always carries the folder key — serialize() writes it even when
@@ -619,7 +623,9 @@ std::string serialize(const UserSettings& settings) {
         << (storableInstallDir(settings.installDir) ? settings.installDir : std::string())
         << "\n"
         << "# The language of the menus and the HUD: en, ja, or empty to follow the system.\n"
-        << "language = " << settings.language << "\n\n";
+        << "language = " << settings.language << "\n"
+        << "# Show what is being played on the player's Discord profile, when Discord runs.\n"
+        << "discord = " << (settings.discordStatus ? "true" : "false") << "\n\n";
 
     out << "[network]\n"
         << "# What other players see: up to 12 plain ASCII characters.\n"

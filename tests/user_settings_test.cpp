@@ -635,9 +635,11 @@ int main() {
               "a v10 document loads: " + error);
         check(out.fullscreen && out.postEffect == "soft", "its values are kept");
         check(out.vsync, "vsync defaults to on");
+        check(out.discordStatus, "the Discord status defaults to on");
         checkInt("no frame limit", 0, out.frameLimit);
         checkInt("with no warning", 0, report.warnings);
         out.vsync = false;
+        out.discordStatus = false;
         for (const int limit : {settings::kMinFrameLimit, 97, settings::kMaxFrameLimit, 0}) {
             out.frameLimit = limit;
             settings::UserSettings back;

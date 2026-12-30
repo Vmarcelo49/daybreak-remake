@@ -30,6 +30,7 @@ Your original game keeps working as before.
 | **English menus and HUD** | Switch between English and Japanese in Options. |
 | **Modern displays** | Higher resolutions, widescreen, sharper menu text, and vsync and FPS limit settings. |
 | **Texture packs** | Optional high-resolution textures: put them in a folder beside the game. No pack is available yet. |
+| **Discord status** | Your Discord profile shows the mode and the fighters, never a room code. Turn it off in Options → GENERAL → DISCORD STATUS. |
 
 If someone leaves an online match, a computer player takes over and the match goes on.
 

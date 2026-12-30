@@ -81,6 +81,7 @@
 #include "battle/battle_view.h"
 #include "battle/core_battle.h"
 #include "battle/debug_tools.h"
+#include "app/activity.h"
 #include "app/frame_pacer.h"
 #include "battle/fixed_step.h"
 #include "hud/hud_fill.h"
@@ -2164,6 +2165,26 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     return app->opts.list ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
 }
 
+#if !defined(__EMSCRIPTEN__)
+// The player's Discord status. Twice a second is more often than Discord takes updates.
+static void showActivity(App& app) {
+    const double now = plat::now();
+    if (now < app.activityDue) return;
+    app.activityDue = now + 0.5;
+    if (!ui::frontendSettings().discordStatus) {
+        if (app.discord) app.discord->show(std::nullopt);
+        return;
+    }
+    if (!app.discord) app.discord = std::make_unique<plat::Discord>();
+    plat::Activity doing = activityFor(app.matchMode ? ui::ScreenId::Battle : app.screens.current(), app.frontend);
+    doing.since = app.activity.since;
+    // The clock counts from when this activity began.
+    if (doing.since == 0 || !(doing == app.activity)) doing.since = (long long)std::time(nullptr);
+    app.activity = doing;
+    app.discord->show(app.activity);
+}
+#endif
+
 SDL_AppResult SDL_AppIterate(void* appstate) {
     App& app = *static_cast<App*>(appstate);
     const SDL_AppResult result = appIterate(&app);
@@ -2172,6 +2193,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     if (result == SDL_APP_CONTINUE && app.settingsActive) {
         const double wait = app.frameLimiter.wait(plat::now(), ui::frontendSettings().frameLimit);
         if (wait > 0.0) SDL_DelayPrecise((Uint64)(wait * 1e9));
+        showActivity(app);
     }
 #endif
     return result;

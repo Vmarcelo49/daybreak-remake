@@ -33,6 +33,7 @@ void applyUserSettings(FrontendSettings& settings, const settings::UserSettings&
     settings.keyboard = document.keyboard;
     settings.gamepad = document.gamepad;
     settings.fullscreen = document.fullscreen;
+    settings.discordStatus = document.discordStatus;
     settings.vsync = document.vsync;
     settings.frameLimit = document.frameLimit;
     settings.toonRendering = document.toonRendering;
@@ -56,6 +57,7 @@ settings::UserSettings toUserSettings(const FrontendSettings& settings) {
     document.keyboard = settings.keyboard;
     document.gamepad = settings.gamepad;
     document.fullscreen = settings.fullscreen;
+    document.discordStatus = settings.discordStatus;
     document.vsync = settings.vsync;
     document.frameLimit = settings.frameLimit;
     document.toonRendering = settings.toonRendering;

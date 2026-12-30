@@ -20,7 +20,7 @@ namespace {
 // baked labels mixed faces with the runtime captions. Every word here is one face.
 constexpr int kKeyConfigBackRow = fnd::input::ActionCount;
 
-enum class OptionRow { Tab, Toon, Shadow, Post, Fullscreen, Resolution, Vsync, FrameLimit, Language, TitleBackdrop, Updates, Master, Music, Voice, Sfx, Back, Count };
+enum class OptionRow { Tab, Toon, Shadow, Post, Fullscreen, Resolution, Vsync, FrameLimit, Language, TitleBackdrop, Updates, Discord, Master, Music, Voice, Sfx, Back, Count };
 constexpr int kOptionRowCount = (int)OptionRow::Count;
 // The first row picks the tab, and the rows under it are that tab's, with BACK last.
 struct OptionTab {
@@ -31,7 +31,7 @@ const std::vector<OptionTab> kOptionTabs = {
     {{"映像", "GRAPHICS"}, {OptionRow::Toon, OptionRow::Shadow, OptionRow::Post}},
     {{"画面", "DISPLAY"}, {OptionRow::Fullscreen, OptionRow::Resolution, OptionRow::Vsync, OptionRow::FrameLimit}},
     {{"音量", "SOUND"}, {OptionRow::Master, OptionRow::Music, OptionRow::Voice, OptionRow::Sfx}},
-    {{"一般", "GENERAL"}, {OptionRow::Language, OptionRow::TitleBackdrop, OptionRow::Updates}},
+    {{"一般", "GENERAL"}, {OptionRow::Language, OptionRow::TitleBackdrop, OptionRow::Updates, OptionRow::Discord}},
 };
 constexpr float kTabY = 118.f, kFirstOptionY = 172.f, kOptionPitch = 44.f, kOptionBackY = 368.f;
 // The screen-filter row's choices, in cycle order: the render::postPreset names and labels.
@@ -59,7 +59,7 @@ int cycleFrameLimit(int current, int direction) {
 }
 constexpr Words kOptionNames[kOptionRowCount] = {
     {"項目", "TAB"}, {"トゥーンレンダリング", "TOON SHADING"}, {"影の表示", "SHADOWS"}, {"画面フィルター", "SCREEN FILTER"}, {"画面モード", "SCREEN MODE"}, {"解像度", "RESOLUTION"}, {"垂直同期", "VSYNC"}, {"フレームレート上限", "FPS LIMIT"}, {"言語", "LANGUAGE"},
-    {"タイトル背景", "TITLE BACKGROUND"}, {"アップデート", "UPDATES"},
+    {"タイトル背景", "TITLE BACKGROUND"}, {"アップデート", "UPDATES"}, {"DISCORD 表示", "DISCORD STATUS"},
     {"全体の音量", "MASTER"}, {"音楽の音量", "MUSIC"}, {"音声の音量", "VOICE"}, {"効果音の音量", "EFFECTS"}, {"終了", "BACK"},
 };
 constexpr Words kOptionHelp[kOptionRowCount] = {
@@ -74,6 +74,7 @@ constexpr Words kOptionHelp[kOptionRowCount] = {
     {"←→ で言語を切り替えます", "Left and right change the language of the menus and the HUD."},
     {"←→ でタイトル画面の背景を切り替えます", "Left and right switch the title background between the original art and a live stage."},
     {"←→ で起動時のアップデート確認を切り替えます", "Left and right switch the update check at launch."},
+    {"←→ で DISCORD への表示を切り替えます", "Left and right switch showing what you play on your Discord profile."},
     {"←→ で全体の音量を調整します", "Left and right set the overall volume."},
     {"←→ で音楽の音量を調整します", "Left and right set the music volume."},
     {"←→ で音声の音量を調整します", "Left and right set the voice volume."},
@@ -168,6 +169,9 @@ public:
                 // notices the change and stops (main.cpp).
                 settings.updateCheck = !settings.updateCheck;
                 break;
+            case OptionRow::Discord:
+                settings.discordStatus = !settings.discordStatus;
+                break;
             case OptionRow::Master:
             case OptionRow::Music:
             case OptionRow::Voice:
@@ -255,6 +259,7 @@ private:
         case OptionRow::Language: return sheetLanguage().empty() ? "日本語" : "ENGLISH";
         case OptionRow::TitleBackdrop: return titleBackdropLabel(settings.titleBackdrop);
         case OptionRow::Updates: return toggle(settings.updateCheck);
+        case OptionRow::Discord: return toggle(settings.discordStatus);
         default: return {};
         }
     }

@@ -28,6 +28,7 @@ version = 11
 [game]
 install_dir = /home/u/Games/Higurashi-Daybreak   # absolute; empty = none remembered
 language = en                 # menus and HUD: en, ja, or empty to follow the system (Japanese stays Japanese, anything else English)
+discord = true                # show what is being played on the player's Discord profile, when Discord runs
 
 [network]
 name = PLAYER                 # what other players see, up to 12 plain characters
@@ -101,6 +102,9 @@ pad2_guid =
   the next frame. With vsync off the surface uses the Immediate present mode, or Mailbox where
   that is missing. The limit only bounds drawing: the game's logic stays at 60 Hz. On the web
   the browser paces the page and neither applies.
+* `[game] discord` is the DISCORD STATUS row. The game writes to the Discord program's local
+  pipe (`src/platform/discord.h`): the mode and the fighters, never a room code, a player's
+  name or an address. Only a run that uses this file does it, so tests and captures never do.
 * `[render] shadows` is the Options row 1 toggle (影の表示): on means the character and
   weapon draws are rendered once more into the recovered light-space shadow map and the
   stage's receiver term subtracts the recovered 0.3 from its albedo where its own light
@@ -163,8 +167,8 @@ pad2_guid =
 | 7 | added `[network]`, for online play | migrated: every value kept, `[title]` takes the shipped default (the shrine by day; `backdrop = off` restores the original art) |
 | 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | migrated: every value kept, `[update]` takes its defaults (check on, nothing skipped) |
 | 9 | issue #100 added `[update] check` and `skip_version` | migrated: every value kept, `[render] post` takes its default (off) |
-| 10 | added `[render] post`, the screen filter | migrated: every value kept, vsync on and no frame limit |
-| 11 | added `[display] vsync` and `frame_limit` | current |
+| 10 | added `[render] post`, the screen filter | migrated: every value kept, vsync on, no frame limit and the Discord status on |
+| 11 | added `[display] vsync` and `frame_limit`, and `[game] discord` | current |
 
 Migration is per document, never partial: the version line decides how the binding rows are
 read, and the next save writes the current version. The `[render]`, `[title]` and `[game]`

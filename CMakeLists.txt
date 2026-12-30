@@ -91,6 +91,7 @@ target_link_libraries(runtime PUBLIC webgpu)
 
 if(NOT EMSCRIPTEN)
     target_link_libraries(runtime PUBLIC SDL3::SDL3 sdl3webgpu)
+    target_sources(runtime PRIVATE src/platform/discord.cpp)
 endif()
 
 # The scene renderer is the one layer above gpu/ that also needs the asset layer: it
@@ -1125,6 +1126,10 @@ if(NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
     add_executable(frame_pacer_test tests/frame_pacer_test.cpp)
     target_link_libraries(frame_pacer_test PRIVATE gameplay)
     add_test(NAME frame_pacer_test COMMAND frame_pacer_test)
+    add_executable(discord_test tests/discord_test.cpp src/platform/discord.cpp)
+    target_include_directories(discord_test PRIVATE src)
+    target_link_libraries(discord_test PRIVATE ui)
+    add_test(NAME discord_test COMMAND discord_test)
     # Issue #13's participant roster and the screen geometry it drives: the 1v1/2v1/2v2
     # derivations, the four recovered VS slots, the result report's rows and the victory
     # layer's transition. Device-free (header-only tables plus the timeline).
@@ -1365,6 +1370,7 @@ set(DAYBREAK_AREA_SETTINGS
 )
 
 set(DAYBREAK_AREA_PLATFORM
+    discord_test
     input_backend_test launcher_test controller_scene_lifetime_test bgm_loop_test
     unicode_path_check check_tools_test package_manifest_test update_manifest_test
     release_sign_test update_logic_test update_crypto_test update_archive_test
