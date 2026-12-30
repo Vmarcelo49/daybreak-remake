@@ -178,6 +178,8 @@ public:
     float cursorX(int controller = 0) const { return cursorX_[controller]; }
     float cursorY(int controller = 0) const { return cursorY_[controller]; }
     int panel(int controller = 0) const;
+    // The controller currently editing a panel (FUN_00409340's +0x3c80[panel]), or -1. This is
+    // the editor, not the committed PLAYER owner that `owned_` tracks below.
     int owner(int panel) const;
     // Whether this controller's free cursor is off the diamond: the 50-unit outer pass
     // (FUN_00409340:272-286) finds no icon. Off the grid the panel's portrait rolls random
@@ -201,6 +203,12 @@ private:
     std::array<SelectPhase,4> phase_{};
     std::array<int,4> cursor_{{0,-1,-1,-1}}, cooldown_{};
     std::array<float,4> cursorX_{}, cursorY_{};
+    // FUN_00409340's +0x3ca0[controller]: the panel this controller has committed as PLAYER,
+    // -1 for none. A controller owns at most one PLAYER panel — the first one it selects stays
+    // PLAYER — so a later panel it configures defaults to COM and the PLAYER/COM toggle is
+    // disabled while this is set (case 4 and case 1). No path demotes the owned panel to COM.
+    // Cleared when that panel is canceled/cleared or re-edited.
+    std::array<int,4> owned_{{ -1, -1, -1, -1 }};
     // The off-diamond roll's own display character per panel, in panel order (not controller
     // order): `shown()` falls back to it while the slot has no live pick. See shown().
     //

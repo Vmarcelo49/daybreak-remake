@@ -143,6 +143,116 @@ int main() {
     frameMenu.updateFrame(simultaneous);
     check(frameState.slots[0].character==-1 && frameMenu.phase(2)==ui::SelectPhase::Weapon,"cancel does not swallow another controller confirm");
 
+    // Issue 2: a controller's first PLAYER panel stays PLAYER when it picks a second one.
+    // FUN_00409340 keeps the panel each controller owns in +0x3ca0[controller]: Hypermode ->
+    // Controller defaults a new panel to COM when that slot is already taken (case 4) and the
+    // PLAYER/COM toggle only runs while it is free (case 1). No path demotes an earlier PLAYER
+    // panel to COM; the old port loop that rewrote every slot with controller == c to 4 did.
+    {
+        ui::ScreenInput left;
+        left.left = true; left.leftHeld = true;
+        // Team -> Character -> Weapon -> Hypermode -> Controller -> Ready on the panel under the
+        // controller's cursor, without moving the roster cursor.
+        auto configure = [&](ui::SelectMenu& m, int c) {
+            for (int i = 0; i < 5; ++i) m.update(confirm, c);
+        };
+        auto release = [&](ui::SelectMenu& m) { for (int i = 0; i < 16; ++i) m.tick(); };
+        ui::FrontendState owned;
+        ui::SelectMenu ownedMenu(owned);
+        configure(ownedMenu, 0);
+        check(owned.slots[0].controller == 0 && owned.slots[0].ready,
+              "the first PLAYER panel is committed to controller 0");
+        release(ownedMenu);
+        check(ownedMenu.phase(0) == ui::SelectPhase::Team,
+              "the Ready cooldown releases controller 0 to Team");
+        ownedMenu.update(right, 0);   // team cell 0 -> cell 3 = panel 2
+        check(ownedMenu.panel(0) == 2, "the team cursor moves to panel 2");
+        for (int i = 0; i < 4; ++i) ownedMenu.update(confirm, 0);   // to Controller
+        check(ownedMenu.phase(0) == ui::SelectPhase::Controller,
+              "the second panel reaches the controller choice");
+        check(owned.slots[2].controller == 4,
+              "a controller that already owns a PLAYER panel defaults the next panel to COM");
+        // Toggling is disabled while +0x3ca0[controller] >= 0 (case 1): the choice stays COM.
+        ownedMenu.update(up, 0);
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 4,
+              "PLAYER cannot be chosen while the controller owns another panel");
+        ownedMenu.update(confirm, 0);   // Controller -> Ready
+        check(owned.slots[0].controller == 0,
+              "the first PLAYER panel is not demoted to COM by the second panel");
+        check(owned.slots[2].controller == 4, "the second panel is committed as COM");
+        check(owned.slots[0].ready && owned.slots[2].ready, "both panels are ready");
+
+        // Team cancel on the first panel clears it and frees +0x3ca0[controller], so the second
+        // panel can become PLAYER once it is cleared and configured again.
+        release(ownedMenu);
+        ownedMenu.update(left, 0);   // cell 3 -> cell 0 = panel 0
+        check(ownedMenu.panel(0) == 0, "the team cursor moves back to panel 0");
+        ownedMenu.update(cancel, 0);
+        check(owned.slots[0].character == -1, "canceling the first panel clears it");
+        ownedMenu.update(right, 0);
+        ownedMenu.update(cancel, 0);
+        check(owned.slots[2].character == -1, "canceling the COM panel clears it");
+        for (int i = 0; i < 4; ++i) ownedMenu.update(confirm, 0);   // to Controller
+        check(ownedMenu.phase(0) == ui::SelectPhase::Controller,
+              "the second panel reaches the controller choice again");
+        check(owned.slots[2].controller == 0,
+              "clearing the first panel frees controller 0 to make the second PLAYER");
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 4, "the freed controller can toggle to COM");
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 0, "and back to PLAYER");
+        ownedMenu.update(confirm, 0);
+        check(owned.slots[2].controller == 0 && owned.slots[2].ready,
+              "the second panel is committed as PLAYER once the first was cleared");
+
+        // Canceling a second panel back through Controller -> Hypermode -> Weapon -> Character
+        // clears only that panel; the first panel's ownership stands.
+        ui::FrontendState cancelState;
+        ui::SelectMenu cancelMenu(cancelState);
+        configure(cancelMenu, 0);
+        release(cancelMenu);
+        cancelMenu.update(right, 0);
+        for (int i = 0; i < 4; ++i) cancelMenu.update(confirm, 0);
+        check(cancelMenu.phase(0) == ui::SelectPhase::Controller &&
+              cancelState.slots[2].controller == 4,
+              "the second panel opens on COM while the first is owned");
+        cancelMenu.update(cancel, 0);   // Controller -> Hypermode
+        check(cancelMenu.phase(0) == ui::SelectPhase::Hypermode,
+              "canceling the controller choice returns to Hypermode");
+        cancelMenu.update(cancel, 0);   // Hypermode -> Weapon
+        cancelMenu.update(cancel, 0);   // Weapon -> Character
+        cancelMenu.update(cancel, 0);   // Character -> Team, clearing the panel
+        check(cancelMenu.phase(0) == ui::SelectPhase::Team &&
+              cancelState.slots[2].character == -1,
+              "canceling back to Team clears the second panel");
+        check(cancelState.slots[0].controller == 0 && cancelState.slots[0].ready,
+              "the first PLAYER panel and its ownership survive the second panel's cancel");
+        for (int i = 0; i < 4; ++i) cancelMenu.update(confirm, 0);
+        check(cancelState.slots[2].controller == 4,
+              "the second panel still defaults to COM while the first panel is owned");
+
+        // A second controller's PLAYER panel is independent of controller 0's ownership.
+        ui::FrontendState two;
+        ui::SelectMenu twoMenu(two);
+        configure(twoMenu, 0);   // panel 0
+        configure(twoMenu, 1);   // panel 1 (controller 1 starts on its own panel)
+        check(two.slots[0].controller == 0 && two.slots[1].controller == 1,
+              "two controllers can each own their own PLAYER panel");
+        check(two.slots[0].ready && two.slots[1].ready, "both controllers' panels are ready");
+        release(twoMenu);
+        twoMenu.update(right, 1);   // controller 1: cell 1 -> cell 4 = panel 3
+        check(twoMenu.panel(1) == 3, "controller 1's team cursor moves to panel 3");
+        for (int i = 0; i < 4; ++i) twoMenu.update(confirm, 1);
+        check(twoMenu.phase(1) == ui::SelectPhase::Controller &&
+              two.slots[3].controller == 4,
+              "controller 1's second panel defaults to COM");
+        twoMenu.update(confirm, 1);
+        check(two.slots[0].controller == 0 && two.slots[1].controller == 1 &&
+              two.slots[3].controller == 4,
+              "each controller keeps its own PLAYER panel and COM second panel");
+    }
+
     // The screen may receive multiple final confirms in one local-player tick. Each path is
     // queued in controller order so SelectScreen::takeVoice can drain them without overwrite.
     ui::FrontendState voiceFrameState;
