@@ -1017,8 +1017,11 @@ static bool initMatch(App& app) {
     game::HumanView viewList[game::kMaxHumanViews];
     app.matchViewCount = game::buildHumanViews(controllerOfFighter, fighterCount, viewList);
     std::vector<gameplay::CameraTarget*> cameraPool;
-    for (int i = 0; i < app.battle->fighter_count(); ++i)
+    for (int i = 0; i < app.battle->fighter_count(); ++i) {
+        // Still false for whoever ended the last match down, and a view refuses to follow one.
+        app.arenaTargets[i].alive = true;
         cameraPool.push_back(&app.arenaTargets[i]);
+    }
     for (int v = 0; v < game::kMaxHumanViews; ++v) {
         game::MatchView& view = app.matchViews[v];
         view = game::MatchView{};
