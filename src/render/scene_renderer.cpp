@@ -2177,8 +2177,7 @@ bool SceneRenderer::benchmark(uint32_t width, uint32_t height, int frames, doubl
         target.format = WGPUTextureFormat_RGBA8Unorm;
         target.width = width;
         target.height = height;
-        const bool ok = (views && views->size() > 1) ? renderViews(target, *views, error)
-                                                     : render(target, error);
+        const bool ok = views ? renderViews(target, *views, error) : render(target, error);
         WGPUCommandBuffer cmd = ok ? wgpuCommandEncoderFinish(encoder, nullptr) : nullptr;
         if (cmd) wgpuQueueSubmit(queue_, 1, &cmd);
         if (cmd) wgpuCommandBufferRelease(cmd);

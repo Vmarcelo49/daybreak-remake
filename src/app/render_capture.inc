@@ -318,10 +318,6 @@ void fillDebugLines(App& app) {
         app.debugLines.cross(app.arenaDesired, cross * 0.75f, render::kCyan);
 }
 
-// capture() owns its colour and depth textures and takes ONE hook, so the UI pass and
-// the prims pass share this one: HUD first (it is the frame's overlay), prims second.
-// Both preserve the frame they annotate (LoadOp_Load), so the order between them is
-// the only difference. The depth view is read inside the hook, never before it: the
 // --anim-player input. Arrows step the set index, WASD orbits. This view deliberately
 // ignores matchInput: a clip browser wants raw keys, not the gameplay action map, where
 // Up is bound to double-tap dash.
@@ -386,48 +382,47 @@ static void animPlayerTick(App& app, double dt) {
 
 
 
+// Every view's overlay passes, for the window and the capture alike: shots and auras as cubes, the
+// debug lines, then the time stop's negative. It runs once per frame, after the scene pass, so it
+// also opens the frame's pass budget (issues #61 and #108).
+static bool drawViewPrims(render::DebugPrims& prims, const render::Target& target,
+                          const std::vector<render::ViewCamera>& views, WGPUTextureView depth,
+                          const render::CubeBatch* solid, const render::CubeBatch* additive,
+                          const render::DebugLineBatch* lines, bool timeStop, std::string& error) {
+    prims.beginFrame();
+    for (const render::ViewCamera& view : views) {
+        render::DebugPrims::Options options;   // depth-tested, the reference's opaque cube pass
+        options.viewport = view.rect;
+        if (solid && !solid->empty() &&
+            !prims.drawCubes(target, view.viewProj, *solid, depth, options, error))
+            return false;
+        if (additive && !additive->empty()) {
+            render::DebugPrims::Options glow = options;
+            glow.additive = true;   // SrcAlpha/One, the aura pass's blend
+            if (!prims.drawCubes(target, view.viewProj, *additive, depth, glow, error)) return false;
+        }
+        if (lines && !lines->empty() && !prims.draw(target, view.viewProj, *lines, depth, options, error))
+            return false;
+        if (timeStop && !prims.invertView(target, view.rect, error)) return false;
+    }
+    return true;
+}
+
+// capture() owns its colour and depth textures and takes ONE hook, so everything drawn over the
+// scene goes through this one, in the window's order: the passes above, the pause overlay, the HUD.
+// The depth view is read inside the hook: the scene pass is what creates it.
 bool captureHook(WGPUCommandEncoder enc, WGPUTextureView view, WGPUTextureFormat format,
                  uint32_t w, uint32_t h, void* ud) {
     auto* ck = static_cast<CaptureHook*>(ud);
+    const render::Target target{enc, view, format, w, h};
+    if (ck->prims && !drawViewPrims(*ck->prims, target, ck->views, ck->renderer->depthView(), ck->solid,
+                                    ck->additive, ck->lines, ck->timeStop, *ck->error))
+        return false;
     if (ck->pauseApp) {
         App& paused = *static_cast<App*>(ck->pauseApp);
         if (paused.battlePaused &&
             !drawBattlePauseOverlay(paused, enc, view, w, h, format)) return false;
     }
-    const render::Target target{enc, view, format, w, h};
-    // This hook runs once per frame, after the scene pass, and issues every view's overlay
-    // below — so it is the frame boundary the prims' per-pass slots count from (issue #61).
-    if (ck->prims) ck->prims->beginFrame();
-    if (ck->prims && ck->timeStop)
-        for (const render::ViewCamera& frameView : ck->views)
-            if (!ck->prims->invertView(target, frameView.rect, *ck->error)) return false;
-    if (ck->hud && !hudTestHook(enc, view, format, w, h, ck->hud)) return false;
-    if (!ck->prims) return true;
-    for (const render::ViewCamera& frameView : ck->views) {
-        const render::ViewportRect& rect = frameView.rect;
-        if (ck->solid && !ck->solid->empty()) {
-            render::DebugPrims::Options o;   // depth-tested, the reference's opaque cube pass
-            o.viewport = rect;
-            if (!ck->prims->drawCubes(target, frameView.viewProj, *ck->solid,
-                                      ck->renderer->depthView(), o, *ck->error))
-                return false;
-        }
-        if (ck->additive && !ck->additive->empty()) {
-            render::DebugPrims::Options o;
-            o.additive = true;   // SrcAlpha/One, the aura pass's blend
-            o.viewport = rect;
-            if (!ck->prims->drawCubes(target, frameView.viewProj, *ck->additive,
-                                      ck->renderer->depthView(), o, *ck->error))
-                return false;
-        }
-        if (ck->lines && !ck->lines->empty()) {
-            render::DebugPrims::Options o = ck->primOptions;
-            o.viewport = rect;
-            if (!ck->prims->draw(target, frameView.viewProj, *ck->lines,
-                                 ck->renderer->depthView(), o, *ck->error))
-                return false;
-        }
-    }
-    return true;
+    return !ck->hud || hudTestHook(enc, view, format, w, h, ck->hud);
 }
 

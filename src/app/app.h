@@ -557,17 +557,15 @@ struct CaptureHook {
     const render::DebugLineBatch* lines = nullptr;
     const render::CubeBatch*      solid = nullptr;   // shots + sparks (opaque)
     const render::CubeBatch*      additive = nullptr;   // hypermode auras
-    bool                          timeStop = false;     // the whole-view negative, under the HUD
+    bool                          timeStop = false;     // the whole-view negative
     // One entry per view for the overlay passes: the same matrix and cell the scene pass
     // drew with, so a view's cubes and lines land in that view (issue #12). An entry with
     // an empty rect is the single-view frame, whose passes keep the full-target viewport.
     std::vector<render::ViewCamera> views;
-    render::DebugPrims::Options   primOptions;
     std::string*                  error = nullptr;
-    // The paused capture's App, so the frame carries the pause overlay in the live frame's
-    // own order (overlay first, HUD passes over it). Null in every unpaused capture, which
-    // is every capture but --pause-overlay=N. `void*` because App lives in this file's
-    // anonymous namespace while CaptureHook is what the tests include.
+    // The paused capture's App, so the frame carries the pause overlay as the window does. Null in
+    // every unpaused capture, which is every capture but --pause-overlay=N. `void*` because App
+    // lives in this file's anonymous namespace while CaptureHook is what the tests include.
     void*                         pauseApp = nullptr;
 };
 

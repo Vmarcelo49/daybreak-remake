@@ -823,12 +823,6 @@ static SDL_AppResult appIterate(App* app) {
                     }
                 }
                 const bool useHook = useHud || cap.prims;
-                // Only more than one view takes the split-screen scene pass; a single view
-                // keeps render()'s exact commands (and the banked captures' pixels).
-                const std::vector<render::ViewCamera>* viewArg =
-                    (app->matchMode || app->resultOverScene) &&
-                    (frameCameras.size() > 1 || frameCameras[0].visionViewer >= 0)
-                        ? &frameCameras : nullptr;
                 ScreenCaptureHook overlay{&app->screens, &app->uiRenderer, &app->error, true};
                 render::SceneRenderer::UiHook uiHook = nullptr;
                 void* uiData = nullptr;
@@ -836,7 +830,7 @@ static SDL_AppResult appIterate(App* app) {
                 else if (useHook) { uiHook = captureHook; uiData = &cap; }
                 if (!app->renderer.capture((uint32_t)app->opts.sizeW,
                                            (uint32_t)app->opts.sizeH, rgba, app->error,
-                                           uiHook, uiData, viewArg))
+                                           uiHook, uiData, &frameCameras))
                     return SDL_APP_FAILURE;
                 reportCoverage(rgba, app->opts.sizeW, app->opts.sizeH);
                 writePpm(app->opts.out, rgba, app->opts.sizeW, app->opts.sizeH);
@@ -850,7 +844,7 @@ static SDL_AppResult appIterate(App* app) {
                     double ms = 0.0;
                     if (!app->renderer.benchmark((uint32_t)app->opts.sizeW,
                                                  (uint32_t)app->opts.sizeH, app->opts.bench,
-                                                 ms, app->error, viewArg))
+                                                 ms, app->error, &frameCameras))
                         return SDL_APP_FAILURE;
                     const render::Stats& bs = app->renderer.stats();
                     std::printf("bench: %d frames, mean %.4f ms/frame (%.0f fps), "
@@ -936,54 +930,20 @@ static SDL_AppResult appIterate(App* app) {
         target.format = app->sc.format;
         target.width = app->sc.width;
         target.height = app->sc.height;
-        const bool multiView = (app->matchMode || app->resultOverScene) &&
-                               (frameCameras.size() > 1 || frameCameras[0].visionViewer >= 0);
-        const bool sceneOk = multiView ? app->renderer.renderViews(target, frameCameras, app->error)
-                                       : app->renderer.render(target, app->error);
-        if (!sceneOk) {
+        if (!app->renderer.renderViews(target, frameCameras, app->error)) {
             gpu::endFrame(app->ctx, app->sc, frame);
             return SDL_APP_FAILURE;
         }
         if (app->opts.debugPrims || app->matchMode) {
-            app->debugPrims.beginFrame();
             if (app->opts.debugPrims) fillDebugLines(*app);
             else app->debugLines.clear();
             if (app->matchMode) fillMatchCubes(*app);
-            for (const render::ViewCamera& camera : frameCameras) {
-                if (app->matchMode && !app->matchCubes.empty()) {
-                    render::DebugPrims::Options cubeOptions;
-                    cubeOptions.viewport = camera.rect;
-                    if (!app->debugPrims.drawCubes(target, camera.viewProj, app->matchCubes,
-                                                   app->renderer.depthView(), cubeOptions,
-                                                   app->error)) {
-                        gpu::endFrame(app->ctx, app->sc, frame);
-                        return SDL_APP_FAILURE;
-                    }
-                }
-                if (app->matchMode && !app->auraCubes.empty()) {
-                    render::DebugPrims::Options cubeOptions;
-                    cubeOptions.additive = true;
-                    cubeOptions.viewport = camera.rect;
-                    if (!app->debugPrims.drawCubes(target, camera.viewProj, app->auraCubes,
-                                                   app->renderer.depthView(), cubeOptions,
-                                                   app->error)) {
-                        gpu::endFrame(app->ctx, app->sc, frame);
-                        return SDL_APP_FAILURE;
-                    }
-                }
-                // depth-tested: lines behind walls hide
-                render::DebugPrims::Options primOptions;
-                primOptions.viewport = camera.rect;
-                if (!app->debugPrims.draw(target, camera.viewProj, app->debugLines,
-                                          app->renderer.depthView(), primOptions, app->error)) {
-                    gpu::endFrame(app->ctx, app->sc, frame);
-                    return SDL_APP_FAILURE;
-                }
-                if (timeStopNegative(*app) &&
-                    !app->debugPrims.invertView(target, camera.rect, app->error)) {
-                    gpu::endFrame(app->ctx, app->sc, frame);
-                    return SDL_APP_FAILURE;
-                }
+            if (!drawViewPrims(app->debugPrims, target, frameCameras, app->renderer.depthView(),
+                               app->matchMode ? &app->matchCubes : nullptr,
+                               app->matchMode ? &app->auraCubes : nullptr, &app->debugLines,
+                               timeStopNegative(*app), app->error)) {
+                gpu::endFrame(app->ctx, app->sc, frame);
+                return SDL_APP_FAILURE;
             }
         }
         if (app->opts.animPlayer && app->uiReady && !app->scene.models.empty()) {
