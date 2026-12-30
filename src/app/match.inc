@@ -182,7 +182,7 @@ static int hudEntryFighter(const App& app, int entry) {
 
 // Projects every active participant's markers through one view's camera into its HUD
 // (FUN_00643230 projects each fighter's ring and com bar through the same camera and viewport
-// the frame uses — here, through this view's), and resolves each one's off-screen alert edge.
+// the frame uses — here, through this view's).
 // Two callers: the frame path, with the interpolated camera the scene pass draws with, and the
 // --local-players evidence report, which needs real marker numbers on its own frame size.
 static void projectViewHud(const App& app, const float viewProj[16], float width, float height,
@@ -193,9 +193,6 @@ static void projectViewHud(const App& app, const float viewProj[16], float width
         const glm::vec3 position = matchRenderPosition(app, fighterIndex);
         game::projectFighterHud(viewProj, position.x, position.y, position.z, hud.fighters[i],
                                 width, height);
-        // An off-screen participant keeps a marker on the edge it left through. The original's
-        // edge choice is not recovered (only the four marker positions, 0x643722-0x6437d0), so
-        // this is a PORT RULE: the nearest edge of the view.
     }
 }
 
@@ -609,7 +606,6 @@ static void placeFxCards(App& app) {
     if (!app.opts.debugPrims) {
         // One node-matrix array per live card, filled in place while the instances still
         // point at it: `poseWorld` is read during setEffectInstances, not later.
-        cardWorld.clear();
         cardWorld.resize(app.liveFx.size());
         for (size_t ci = 0; ci < app.liveFx.size(); ++ci) {
             const game::LiveFxCard& c = app.liveFx[ci];
@@ -676,11 +672,9 @@ static void placeFxCards(App& app) {
                 instances.back().owner = static_cast<int8_t>(i);
             }
         }
-        // FUN_004203f0: while +0x82c runs, data/aura/06.x draws on Bip01_Spine at 128 times
-        // its size, in the negative of what is behind it. It never advances the model's own
-        // animation, so the instance holds the bind pose.
-        // FUN_004203f0's two status models, on the fighter's bone. It never advances their own
-        // animations, so an instance holds the model's bind pose.
+        // FUN_004203f0's two status models, on the fighter's bone: while +0x82c runs, data/aura/06.x
+        // draws on Bip01_Spine at 128 times its size, in the negative of what is behind it. It never
+        // advances their own animations, so an instance holds the model's bind pose.
         const auto addOnBone = [&](int fighter, const char* bone, int card,
                                    std::vector<glm::mat4>& pose, float scale)
             -> render::SceneRenderer::EffectInstance* {

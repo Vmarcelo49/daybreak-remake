@@ -295,12 +295,6 @@ void SpriteRenderer::destroyTexture(Texture& t) {
     t = Texture{};
 }
 
-void SpriteRenderer::clearTextures() {
-    // Slot 0 is structural (solids sample it); anything above is scene content.
-    for (size_t i = 1; i < textures_.size(); ++i) destroyTexture(textures_[i]);
-    if (!textures_.empty()) textures_.resize(1);
-}
-
 void SpriteRenderer::beginFrame(const UiViewport& viewport) {
     viewport_ = viewport;
     quads_.clear();

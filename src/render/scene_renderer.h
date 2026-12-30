@@ -485,10 +485,6 @@ public:
                      std::string& error, UiHook uiHook, void* uiUserdata, bool withScene,
                      const std::vector<ViewCamera>* views);
 
-    bool capture(uint32_t size, std::vector<uint8_t>& rgba, std::string& error,
-                 UiHook uiHook = nullptr, void* uiUserdata = nullptr) {
-        return capture(size, size, rgba, error, uiHook, uiUserdata);
-    }
 
     const Stats& stats() const { return stats_; }
 
@@ -509,8 +505,8 @@ private:
     struct DrawItem {
         int8_t     owner = kOwnerHidden;
         WGPUBuffer vbuf = nullptr, ibuf = nullptr;   // borrowed; owned by buffers_
-        // Borrowed secondary lighting-normal stream (issue #25), or the shared zero
-        // stream for a mesh that has none. Always valid: the pipeline's second vertex
+        // Borrowed secondary lighting-normal stream (issue #25), or the mesh's own
+        // one-vertex zero stream when it has none. Always valid: the pipeline's second vertex
         // layout is present on every pass.
         WGPUBuffer nprbuf = nullptr;
         uint32_t   firstIndex = 0, indexCount = 0;

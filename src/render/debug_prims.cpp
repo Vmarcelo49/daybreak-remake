@@ -135,7 +135,6 @@ void DebugPrims::shutdown() {
     if (shader_) wgpuShaderModuleRelease(shader_);
     shader_ = nullptr;
 
-    staging_.clear();
     stats_ = Stats{};
     device_ = nullptr;
     queue_ = nullptr;
@@ -410,14 +409,6 @@ bool DebugPrims::drawBatch(const Target& target, const glm::mat4& viewProj,
 }
 
 bool DebugPrims::draw(const Target& target, const glm::mat4& viewProj,
-                      const std::vector<DebugLine>& lines, WGPUTextureView depthView,
-                      const Options& options, std::string& error) {
-    staging_.clear();   // per-frame reuse: capacity is kept, the drop counter is not
-    staging_.append(lines);
-    return draw(target, viewProj, staging_, depthView, options, error);
-}
-
-bool DebugPrims::draw(const Target& target, const glm::mat4& viewProj,
                       const DebugLineBatch& batch, WGPUTextureView depthView,
                       const Options& options, std::string& error) {
     const bool ok = drawVertices(target, viewProj, batch.vertices(), depthView, options, error);
@@ -425,16 +416,6 @@ bool DebugPrims::draw(const Target& target, const glm::mat4& viewProj,
     // for want of six vertices).
     if (ok) stats_.droppedVertices += batch.droppedVertices();
     return ok;
-}
-
-bool DebugPrims::draw(const Target& target, const glm::mat4& viewProj,
-                      const std::vector<DebugLine>& lines, std::string& error) {
-    return draw(target, viewProj, lines, nullptr, Options{}, error);
-}
-
-bool DebugPrims::draw(const Target& target, const glm::mat4& viewProj,
-                      const DebugLineBatch& batch, std::string& error) {
-    return draw(target, viewProj, batch, nullptr, Options{}, error);
 }
 
 }  // namespace render

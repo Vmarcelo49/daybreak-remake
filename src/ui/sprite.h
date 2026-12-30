@@ -244,8 +244,6 @@ public:
     // height as glyphs are first drawn, which moves every tile's UV denominator, so the
     // caller re-uploads instead of leaking a slot per growth.
     bool updateTexture(int slot, uint32_t w, uint32_t h, const void* rgba, std::string& error);
-    // Drops uploaded textures (scene change); the white fallback survives.
-    void clearTextures();
 
     // Starts a frame's batch. The viewport is re-taken every frame rather than
     // cached, so a resize between frames cannot desynchronise pixels from NDC.
@@ -329,7 +327,7 @@ private:
     WGPURenderPipeline pipelineFor(WGPUTextureFormat format, std::string& error);
     bool ensureBuffers(std::string& error);
     // Texture + view + bind group as one unit; the pair below is the only place that
-    // creates or destroys them, so addTexture/updateTexture/clearTextures cannot drift.
+    // creates or destroys them, so addTexture/updateTexture cannot drift.
     bool createTexture(Texture& t, uint32_t w, uint32_t h, const void* rgba, std::string& error,
                        bool mips = false);
     uint32_t textureSideLimit_ = UINT32_MAX;

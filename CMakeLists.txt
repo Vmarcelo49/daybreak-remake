@@ -125,7 +125,6 @@ add_library(ui STATIC
     src/ui/text.cpp
     src/ui/sheet_locale.cpp
     src/ui/story_locale.cpp
-    src/hud/fallback.cpp
     src/frontend/screen.cpp
     src/frontend/screen_opening.cpp
     src/frontend/screen_title.cpp

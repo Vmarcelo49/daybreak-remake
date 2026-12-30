@@ -418,23 +418,11 @@ public:
     // The entry point. `viewProj` is the same matrix the scene pass received — the
     // lines are transformed by it alone. `depthView` is the scene pass's depth
     // attachment; pass null for an always-on-top overlay.
-    bool draw(const Target&, const glm::mat4& viewProj, const std::vector<DebugLine>&,
-              WGPUTextureView depthView, const Options&, std::string& error);
     bool draw(const Target&, const glm::mat4& viewProj, const DebugLineBatch&,
               WGPUTextureView depthView, const Options&, std::string& error);
     // The DX9 pass's other half: solid cubes, same shader and states, triangle topology.
     bool drawCubes(const Target&, const glm::mat4& viewProj, const CubeBatch&,
                    WGPUTextureView depthView, const Options&, std::string& error);
-
-    // Overlay convenience: no depth attachment, default Options (straight alpha). It
-    // takes no Options on purpose — a caller that wants additive or the depth test has
-    // to say so explicitly through the six-argument form above, and cannot do it by
-    // accident here. Present because a caller with no depth view wired yet still gets a
-    // correct, visible overlay out of it.
-    bool draw(const Target&, const glm::mat4& viewProj, const std::vector<DebugLine>&,
-              std::string& error);
-    bool draw(const Target&, const glm::mat4& viewProj, const DebugLineBatch&,
-              std::string& error);
 
     // For callers that generated vertices with the append* helpers directly.
     bool drawVertices(const Target&, const glm::mat4& viewProj,
@@ -501,7 +489,6 @@ private:
     uint32_t            pass_ = 0;         // passes recorded in the frame beginFrame() opened
 
     std::vector<PipelineEntry> pipelines_;   // created lazily, one per (format, mode, blend)
-    DebugLineBatch             staging_;     // reused by the std::vector<DebugLine> forms
     Stats                      stats_{};
 };
 

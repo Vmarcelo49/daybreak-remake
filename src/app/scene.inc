@@ -1392,12 +1392,6 @@ bool initScene(App& app) {
     return true;
 }
 
-// ---------------------------------------------------------------------------------------
-// Offscreen capture: coverage and luminance over a frame, plus a PPM of it. The "not
-// background" test is the renderer's own clear colour, so coverage counts pixels the
-// scene actually reached.
-// ---------------------------------------------------------------------------------------
-
 void teardown(App& app) {
     app.menuAudio.close();
     app.movieAudio.close();
