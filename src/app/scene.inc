@@ -1427,23 +1427,23 @@ void advanceAnimation(App& app, double delta) {
         const double step = 1.0 / (double)app.opts.poseStep;
         delta = std::floor(delta / step + 1e-9) * step;
     }
-    bool moved = false;
+    // A match's fighters move their own tracks, and the core overwrites every one of their bones.
+    const bool match = app.matchMode || app.resultOverScene;
+    const auto fighterRig = [&](size_t i) {
+        for (int fighter = 0; match && fighter < app.battle->fighter_count(); ++fighter)
+            if (i == app.matchRig[fighter]) return true;
+        return false;
+    };
+    bool moved = match;
     for (size_t i = 0; i < app.controllers.size(); ++i) {
         xm::Controller& c = app.controllers[i];
-        if (!c.model()) continue;
-        bool matchRig = false;
-        if (app.matchMode || app.resultOverScene)
-            for (int fighter = 0; fighter < app.battle->fighter_count(); ++fighter)
-                matchRig = matchRig || i == app.matchRig[fighter];
-        if (matchRig) continue;
+        if (!c.model() || fighterRig(i)) continue;
         c.advanceTime((float)delta);
         moved = true;
     }
-    // A match still needs the pose refreshed: the fighters moved their own tracks.
-    if (app.matchMode || app.resultOverScene) moved = true;
     if (!moved) return;
     for (size_t i = 0; i < app.controllers.size(); ++i)
-        if (app.controllers[i].model()) app.controllers[i].evalWorld(app.worlds[i]);
+        if (app.controllers[i].model() && !fighterRig(i)) app.controllers[i].evalWorld(app.worlds[i]);
     for (int fighter = 0; fighter < app.battle->fighter_count(); ++fighter)
         app.battle->fighter(fighter).core_pose(app.worlds[app.matchRig[fighter]]);
     app.renderer.updatePose(app.worlds);

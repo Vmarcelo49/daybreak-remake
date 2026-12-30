@@ -728,6 +728,9 @@ private:
     // list it indexes (releaseSceneResources), never separately.
     std::unordered_map<const xm::CnvImage*, int> texIndex_;
     std::vector<glm::mat4>  palette_;      // CPU copy, uploaded by updatePose()
+    // Scratch kept between frames for its capacity: one mesh's palette, and every draw's uniforms.
+    std::vector<glm::mat4>  meshPalette_;
+    std::vector<uint8_t>    drawData_;
     size_t basePaletteSize_ = 0;
     size_t paletteCapacity_ = 0;
     bool ensurePaletteCapacity(size_t count, std::string& error);

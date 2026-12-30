@@ -137,6 +137,8 @@ private:
     WGPUTextureView sceneView_ = nullptr;
     WGPUTexture     levelTex_[kLevels] = {};
     WGPUTextureView levelView_[kLevels] = {};
+    // What a blur pass reads, made with the targets: [0] the scene, [i + 1] level i.
+    WGPUBindGroup   sampled_[kLevels + 1] = {};
 };
 
 }  // namespace render

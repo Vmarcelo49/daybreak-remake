@@ -175,6 +175,10 @@ WGPURenderPipeline PostFx::makePipeline(const char* entry, WGPUTextureFormat for
 }
 
 void PostFx::releaseTargets() {
+    for (WGPUBindGroup& group : sampled_) {
+        if (group) wgpuBindGroupRelease(group);
+        group = nullptr;
+    }
     for (int i = 0; i < kLevels; ++i) {
         if (levelView_[i]) wgpuTextureViewRelease(levelView_[i]);
         if (levelTex_[i]) wgpuTextureRelease(levelTex_[i]);
@@ -224,6 +228,10 @@ bool PostFx::ensureTargets(uint32_t width, uint32_t height, std::string& error) 
         levelView_[i] = makeTexture(device_, w, h, kBlurFormat, levelTex_[i]);
         ok = levelView_[i] != nullptr;
     }
+    for (int i = 0; i <= kLevels && ok; ++i) {
+        sampled_[i] = blurGroup(device_, blurLayout_, i == 0 ? sceneView_ : levelView_[i - 1], sampler_);
+        ok = sampled_[i] != nullptr;
+    }
     if (!ok) {
         releaseTargets();
         error = "post-processing target creation failed";
@@ -266,17 +274,9 @@ bool PostFx::apply(WGPUCommandEncoder encoder, WGPUTextureView depthView,
 
     // Down the chain: scene -> 1/2 -> ... -> 1/32, then back up, each level blended over
     // the one below it. Level 0 ends as a wide, smooth blur of the whole frame.
-    for (int i = 0; i < kLevels; ++i) {
-        WGPUBindGroup g = blurGroup(device_, blurLayout_, i == 0 ? sceneView_ : levelView_[i - 1],
-                                    sampler_);
-        fullScreenPass(encoder, levelView_[i], false, down_, g, 0.f);
-        wgpuBindGroupRelease(g);
-    }
-    for (int i = kLevels - 2; i >= 0; --i) {
-        WGPUBindGroup g = blurGroup(device_, blurLayout_, levelView_[i + 1], sampler_);
-        fullScreenPass(encoder, levelView_[i], true, up_, g, 0.6f);
-        wgpuBindGroupRelease(g);
-    }
+    for (int i = 0; i < kLevels; ++i) fullScreenPass(encoder, levelView_[i], false, down_, sampled_[i], 0.f);
+    for (int i = kLevels - 2; i >= 0; --i)
+        fullScreenPass(encoder, levelView_[i], true, up_, sampled_[i + 2], 0.6f);
 
     WGPUBindGroupEntry e[5] = {};
     e[0].binding = 0;

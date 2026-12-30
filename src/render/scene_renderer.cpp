@@ -1017,14 +1017,13 @@ bool SceneRenderer::setScene(const xm::Scene& scene,
 
 void SceneRenderer::updatePose(const std::vector<std::vector<glm::mat4>>& worlds) {
     if (!paletteBuffer_ || meshes_.empty()) return;
-    std::vector<glm::mat4> meshPalette;
+    const std::vector<glm::mat4> noWorld;
     for (const MeshRecord& rec : meshes_) {
-        const std::vector<glm::mat4> noWorld;
         const std::vector<glm::mat4>& world =
             rec.modelIndex < worlds.size() ? worlds[rec.modelIndex] : noWorld;
-        rec.model->buildPalette(*rec.mesh, world, meshPalette);
-        std::memcpy(palette_.data() + rec.paletteOffset, meshPalette.data(),
-                    meshPalette.size() * sizeof(glm::mat4));
+        rec.model->buildPalette(*rec.mesh, world, meshPalette_);
+        std::memcpy(palette_.data() + rec.paletteOffset, meshPalette_.data(),
+                    meshPalette_.size() * sizeof(glm::mat4));
     }
     wgpuQueueWriteBuffer(queue_, paletteBuffer_, 0, palette_.data(),
                          palette_.size() * sizeof(glm::mat4));
@@ -1971,8 +1970,8 @@ bool SceneRenderer::renderScene(const Target& target, const std::vector<ViewCame
         }
     }
 
-    std::vector<uint8_t> drawData((size_t)xm::kDrawStride * draws_.size() *
-                                  (multiView ? viewCount : 1), 0);
+    std::vector<uint8_t>& drawData = drawData_;
+    drawData.assign((size_t)xm::kDrawStride * draws_.size() * (multiView ? viewCount : 1), 0);
     if (!multiView) {
         fillDrawData(eye_, haveEye_, drawData.data());
     } else {

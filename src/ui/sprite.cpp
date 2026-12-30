@@ -488,14 +488,11 @@ bool SpriteRenderer::render(WGPUCommandEncoder encoder, WGPUTextureView view,
     // Expand the batch into vertices, one run per (texture, scissor) so a clip
     // change or texture change costs exactly one draw. Fully clipped quads are
     // dropped on the CPU, before any GPU work.
-    struct Run {
-        int      texture = 0;
-        uint32_t sx = 0, sy = 0, sw = 0, sh = 0;
-        uint32_t firstQuad = 0, quadCount = 0;
-    };
-    std::vector<UiVertex> verts;
+    std::vector<UiVertex>& verts = verts_;
+    std::vector<Run>& runs = runs_;
+    verts.clear();
+    runs.clear();
     verts.reserve(quads_.size() * 4);
-    std::vector<Run> runs;
     for (size_t i = 0; i < quads_.size(); ++i) {
         const UiQuad& q = quads_[i];
         if (q.dst.w <= 0.f || q.dst.h <= 0.f) continue;

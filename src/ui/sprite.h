@@ -376,6 +376,14 @@ private:
     std::vector<Texture>  textures_;    // [0] is always the 1x1 white fallback
     std::vector<Pipeline> pipelines_;   // one pipeline per target format
     std::vector<UiQuad>   quads_;
+    // render()'s scratch, kept for its capacity: the batch as vertices, and one run per draw.
+    struct Run {
+        int      texture = 0;
+        uint32_t sx = 0, sy = 0, sw = 0, sh = 0;
+        uint32_t firstQuad = 0, quadCount = 0;
+    };
+    std::vector<UiVertex> verts_;
+    std::vector<Run>      runs_;
 
     UiViewport viewport_{0, 0};
     UiCanvasTransform canvas_{};
