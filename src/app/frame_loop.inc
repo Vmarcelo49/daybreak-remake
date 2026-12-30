@@ -418,7 +418,9 @@ static SDL_AppResult appIterate(App* app) {
     if (capturing) {
         // Verify with real time, not with a fixed step: the pose follows the clock, so
         // a capture after N frames of --dt is the pose at N * dt seconds.
-        if (app->opts.anim >= 0 && app->frames > 1) advanceAnimation(*app, (double)app->opts.dt);
+        // A battle entered from the front end has no --anim, and its fighters are posed here too.
+        if ((app->opts.anim >= 0 || app->matchMode) && app->frames > 1)
+            advanceAnimation(*app, (double)app->opts.dt);
     } else if (!app->controllers.empty() && !app->matchMode && !app->frontendMatch) {
         advanceAnimation(*app, step);
     }

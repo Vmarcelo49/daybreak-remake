@@ -991,6 +991,7 @@ static void tickResultScene(App& app, double dt) {
         app.previousFighter[i] = app.battle->fighter(i).pose();
     const fnd::input::PlayerState* none[4] = {};
     const game::BattleFrame f = app.battle->step(none, dt);
+    advanceAnimation(app, dt);   // the fighters go on behind the result screen
     for (const auto& spawn : f.effectSpawns) spawnEffect(app, app.matchFx, spawn.id, spawn.position, spawn.direction);
     updateFxCards(app, app.matchFx, app.matchFxEvents, (float)dt);
     updateMatchViews(app, none, dt);
