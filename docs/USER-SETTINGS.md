@@ -20,10 +20,10 @@ forbids for the port.
 
 Delete the file to reset everything to its defaults; there is no separate reset file.
 
-## What is stored (schema version 9)
+## What is stored (schema version 11)
 
 ```ini
-version = 10
+version = 11
 
 [game]
 install_dir = /home/u/Games/Higurashi-Daybreak   # absolute; empty = none remembered
@@ -39,6 +39,8 @@ server =                      # the rendezvous server, for room codes: an IP add
 [display]
 fullscreen = false
 resolution = desktop          # or WxH, e.g. 1920x1080
+vsync = true                  # wait for the display between frames
+frame_limit = off             # frames per second, 30 to 1000, or off
 
 [render]
 toon = false                  # the Options screen's toon-rendering row (issue #21)
@@ -95,6 +97,10 @@ pad2_guid =
   window's current size: `desktop` means "follow the display". A window drag, a
   startup pixel-size event or a fullscreen transition moves the live selection but
   never rewrites this key (`ui::FrontendSettings::resolutionChoice`).
+* `[display] vsync` and `frame_limit` are the Options rows of the same name, and both act on
+  the next frame. With vsync off the surface uses the Immediate present mode, or Mailbox where
+  that is missing. The limit only bounds drawing: the game's logic stays at 60 Hz. On the web
+  the browser paces the page and neither applies.
 * `[render] shadows` is the Options row 1 toggle (影の表示): on means the character and
   weapon draws are rendered once more into the recovered light-space shadow map and the
   stage's receiver term subtracts the recovered 0.3 from its albedo where its own light
@@ -157,12 +163,13 @@ pad2_guid =
 | 7 | added `[network]`, for online play | migrated: every value kept, `[title]` takes the shipped default (the shrine by day; `backdrop = off` restores the original art) |
 | 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | migrated: every value kept, `[update]` takes its defaults (check on, nothing skipped) |
 | 9 | issue #100 added `[update] check` and `skip_version` | migrated: every value kept, `[render] post` takes its default (off) |
-| 10 | added `[render] post`, the screen filter | current |
+| 10 | added `[render] post`, the screen filter | migrated: every value kept, vsync on and no frame limit |
+| 11 | added `[display] vsync` and `frame_limit` | current |
 
 Migration is per document, never partial: the version line decides how the binding rows are
 read, and the next save writes the current version. The `[render]`, `[title]` and `[game]`
 sections themselves are read whatever the version line says, so a hand-edited file is not
-rejected for naming a key this build knows. A version this build cannot migrate (11 and up) is
+rejected for naming a key this build knows. A version this build cannot migrate (12 and up) is
 rejected whole. A migration never drops a stored value; the only thing an older file cannot
 carry is a key that did not exist yet, and that key takes this build's default — for
 `[title] backdrop` that is the shrine by day, so a v7 file opens on the live title

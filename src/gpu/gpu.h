@@ -27,6 +27,7 @@ struct Swapchain {
     uint32_t          width          = 0;
     uint32_t          height         = 0;
     bool              supportsFifo   = false;
+    bool              vsync          = true;   // wanted; read by configureSwapchain
     bool              stale          = false;  // must be configured again before the next frame
     int               formatCount    = 0;
     int               presentModeCount = 0;
@@ -44,8 +45,9 @@ bool createInstance(Context&, std::string& error);
 bool createContext(Context&, WGPUSurface, std::string& error);
 void destroyContext(Context&);
 
-// Configures FIFO when the platform has it — that is the cap-at-refresh behaviour
-// the original game has, and on the web it is the only mode there is.
+// With `vsync`, configures FIFO when the platform has it — that is the cap-at-refresh behaviour
+// the original game has, and on the web it is the only mode there is. Without it, the first of
+// Immediate and Mailbox the platform has: neither makes the loop wait for the display.
 bool configureSwapchain(Context&, Swapchain&, uint32_t width, uint32_t height, std::string& error);
 
 // Skipped: the surface has no image to give now (a minimized window on Windows), and the frame

@@ -33,6 +33,8 @@ void applyUserSettings(FrontendSettings& settings, const settings::UserSettings&
     settings.keyboard = document.keyboard;
     settings.gamepad = document.gamepad;
     settings.fullscreen = document.fullscreen;
+    settings.vsync = document.vsync;
+    settings.frameLimit = document.frameLimit;
     settings.toonRendering = document.toonRendering;
     settings.installDir = document.installDir;
     settings.language = document.language;
@@ -54,6 +56,8 @@ settings::UserSettings toUserSettings(const FrontendSettings& settings) {
     document.keyboard = settings.keyboard;
     document.gamepad = settings.gamepad;
     document.fullscreen = settings.fullscreen;
+    document.vsync = settings.vsync;
+    document.frameLimit = settings.frameLimit;
     document.toonRendering = settings.toonRendering;
     document.shadowRendering = settings.shadowRendering;
     document.postEffect = settings.postEffect;

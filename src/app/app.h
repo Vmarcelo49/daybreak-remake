@@ -470,6 +470,7 @@ struct App {
     gameplay::FixedStep logicClock;
     FramePacer pacer;
     FrameSpread frameSpread;
+    FrameLimiter frameLimiter;
     fnd::input::TickInput pendingInput[4];
     fnd::input::PlayerState tickInput[4], scriptInput;
     game::FighterPose previousFighter[4];

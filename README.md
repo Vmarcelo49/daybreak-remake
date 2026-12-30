@@ -28,7 +28,7 @@ Your original game keeps working as before.
 | **Room codes** | Friends can join with a 4-letter code, usually without touching router settings. Joining by IP also works. |
 | **Windows and Linux** | Runs natively on Linux, and players on both systems can play each other. |
 | **English menus and HUD** | Switch between English and Japanese in Options. |
-| **Modern displays** | Higher resolutions, widescreen and sharper menu text. |
+| **Modern displays** | Higher resolutions, widescreen, sharper menu text, and vsync and FPS limit settings. |
 | **Texture packs** | Optional high-resolution textures: put them in a folder beside the game. No pack is available yet. |
 
 If someone leaves an online match, a computer player takes over and the match goes on.
@@ -65,7 +65,7 @@ We'd rather say this plainly than promise too much.
 ## Updates
 
 The game asks GitHub once when it starts whether a newer release exists, and the title
-screen tells you when one does. You can turn that off in Options → UPDATES.
+screen tells you when one does. You can turn that off in Options → GENERAL → UPDATES.
 
 An update replaces only the remake's own files. Your game files, your settings and your
 texture packs stay where they are. If an update fails, the old version keeps working, and

@@ -57,6 +57,20 @@ int main() {
     check(pacer.smooth(0.4) == 0.4, "a stall passes through whole");
     check(std::abs(pacer.smooth(1.0 / 60.0) - 1.0 / 60.0) < 1e-9, "a stall leaves the average alone");
 
+    // The limiter holds the rate whatever a frame costs, and does not rush after a late one.
+    FrameLimiter limiter;
+    double clock = 100.0;
+    for (int i = 0; i < 101; ++i) {
+        if (i == 1) in = clock;
+        clock += i % 2 ? 0.001 : 0.006;
+        clock += limiter.wait(clock, 100);
+    }
+    check(std::abs(clock - in - 1.0) < 0.012, "100 frames at 100 FPS take a second");
+    clock += 0.5;
+    check(limiter.wait(clock, 100) == 0.0, "a late frame does not wait");
+    check(limiter.wait(clock, 100) > 0.009, "and the next one waits a full period");
+    check(limiter.wait(clock, 0) == 0.0, "no limit does not wait");
+
     FrameSpread spread;
     for (int i = 0; i < 100; ++i) spread.add(burst[i % 2]);
     check(spread.percentile(0.05) < 3.0 && spread.percentile(0.95) > 24.0, "the spread shows bursts");

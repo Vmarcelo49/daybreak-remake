@@ -36,6 +36,27 @@ class FramePacer
     bool                  primed_ = false;
 };
 
+// The frame limit. Each frame is due one period after the last one was due, not after it ended, so
+// the rate holds whatever a frame costs; a late frame starts over instead of being caught up.
+class FrameLimiter
+{
+  public:
+    // Seconds to wait before the next frame. 0 frames per second is no limit.
+    double wait(double now, int framesPerSecond)
+    {
+        if (framesPerSecond <= 0)
+        {
+            due_ = 0.0;
+            return 0.0;
+        }
+        due_ = std::max(due_ + 1.0 / framesPerSecond, now);
+        return due_ - now;
+    }
+
+  private:
+    double due_ = 0.0;
+};
+
 // Milliseconds between frames, in 0.5 ms steps. An average cannot tell even frames from bursts.
 class FrameSpread
 {

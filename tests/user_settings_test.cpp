@@ -624,6 +624,37 @@ int main() {
         checkInt("with one warning", 1, badReport.warnings);
     }
 
+    // v11 added [display] vsync and frame_limit. A v10 file runs as v10 did.
+    std::printf("\n-- v11: a v10 file keeps everything, with vsync on and no frame limit\n");
+    {
+        settings::UserSettings out;
+        settings::LoadReport report;
+        std::string error;
+        check(settings::parse("version = 10\n[display]\nfullscreen = true\n[render]\npost = soft\n",
+                              out, error, report),
+              "a v10 document loads: " + error);
+        check(out.fullscreen && out.postEffect == "soft", "its values are kept");
+        check(out.vsync, "vsync defaults to on");
+        checkInt("no frame limit", 0, out.frameLimit);
+        checkInt("with no warning", 0, report.warnings);
+        out.vsync = false;
+        for (const int limit : {settings::kMinFrameLimit, 97, settings::kMaxFrameLimit, 0}) {
+            out.frameLimit = limit;
+            settings::UserSettings back;
+            check(parses(settings::serialize(out), back, error), "the frame limit round-trips: " + error);
+            check(back == out && !back.vsync, "and nothing else moves");
+        }
+        for (const char* value : {"5", "0", "-60", "5000", "fast"}) {
+            settings::UserSettings bad;
+            settings::LoadReport badReport;
+            check(settings::parse(currentVersionLine() + "[game]\ninstall_dir =\n[display]\nframe_limit = " +
+                                  value + "\n", bad, error, badReport),
+                  "a bad frame limit is a value error, not a rejected file: " + error);
+            checkInt("and there is no limit", 0, bad.frameLimit);
+            checkInt("with one warning", 1, badReport.warnings);
+        }
+    }
+
     std::printf("\n-- issue #36: a v3 file keeps every value and gains the game folder key\n");
     {
         // A v3 document as v3 wrote it — including the toon toggle ON, which is the value a

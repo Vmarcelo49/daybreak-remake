@@ -2165,7 +2165,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
 }
 
 SDL_AppResult SDL_AppIterate(void* appstate) {
-    return appIterate(static_cast<App*>(appstate));
+    App& app = *static_cast<App*>(appstate);
+    const SDL_AppResult result = appIterate(&app);
+#if !defined(__EMSCRIPTEN__)
+    // The wait comes after the frame, so the next one reads input that is as new as it can be.
+    if (result == SDL_APP_CONTINUE && app.settingsActive) {
+        const double wait = app.frameLimiter.wait(plat::now(), ui::frontendSettings().frameLimit);
+        if (wait > 0.0) SDL_DelayPrecise((Uint64)(wait * 1e9));
+    }
+#endif
+    return result;
 }
 
 SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {

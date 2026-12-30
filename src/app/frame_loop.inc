@@ -338,11 +338,20 @@ static SDL_AppResult frameDone(const App& app) {
 // again only once the window is back, because wgpu-native panics when the driver refuses the
 // swapchain, and a minimized window's surface is 0x0.
 static bool refreshSurface(App& app) {
+    // The Options screen's vsync row: a surface takes its present mode when it is configured.
+    const bool vsyncChanged = app.settingsActive && app.window &&
+                              app.sc.vsync != ui::frontendSettings().vsync;
+    if (vsyncChanged) {
+        app.sc.vsync = ui::frontendSettings().vsync;
+        app.sc.stale = true;
+    }
     if (!app.sc.stale || (SDL_GetWindowFlags(app.window) & SDL_WINDOW_MINIMIZED)) return true;
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(app.window, &w, &h);
-    return w <= 0 || h <= 0 ||
-           gpu::configureSwapchain(app.ctx, app.sc, (uint32_t)w, (uint32_t)h, app.error);
+    if (w <= 0 || h <= 0) return true;
+    if (!gpu::configureSwapchain(app.ctx, app.sc, (uint32_t)w, (uint32_t)h, app.error)) return false;
+    if (vsyncChanged) std::printf("[display] present mode %s\n", gpu::presentModeName(app.sc.presentMode));
+    return true;
 }
 
 static gpu::FrameStart beginWindowFrame(App& app, gpu::Frame& frame) {

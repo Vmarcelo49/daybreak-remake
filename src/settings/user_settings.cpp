@@ -173,6 +173,7 @@ bool UserSettings::operator==(const UserSettings& other) const {
     return playerName == other.playerName && netPort == other.netPort && netInputDelay == other.netInputDelay &&
            netLastHost == other.netLastHost && netServer == other.netServer && installDir == other.installDir && language == other.language && fullscreen == other.fullscreen &&
            resolution == other.resolution &&
+           vsync == other.vsync && frameLimit == other.frameLimit &&
            toonRendering == other.toonRendering &&
            shadowRendering == other.shadowRendering &&
            postEffect == other.postEffect &&
@@ -323,7 +324,7 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
                     version != kSchemaVersionV2 && version != kSchemaVersionV3 &&
                     version != kSchemaVersionV4 && version != kSchemaVersionV5 && version != kSchemaVersionV6 &&
                     version != kSchemaVersionV7 && version != kSchemaVersionV8 &&
-                    version != kSchemaVersionV9) {
+                    version != kSchemaVersionV9 && version != kSchemaVersionV10) {
                     error = "unsupported config version " + std::to_string(version) +
                             " (this build writes " + std::to_string(kSchemaVersion) + ")";
                     return false;
@@ -390,6 +391,17 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
                 DisplaySize size;
                 if (!parseDisplaySize(value, size)) warn("resolution: keeping the default");
                 else candidate.resolution = size;
+            } else if (key == "vsync") {
+                const std::optional<bool> on = parseBool(value);
+                if (!on) warn("vsync: keeping the default");
+                else candidate.vsync = *on;
+            } else if (key == "frame_limit") {
+                int limit = 0;
+                if (value == "off") candidate.frameLimit = 0;
+                else if (parseInt(value, limit) && limit >= kMinFrameLimit && limit <= kMaxFrameLimit)
+                    candidate.frameLimit = limit;
+                else warn("frame_limit: '" + value + "' is not off or " + std::to_string(kMinFrameLimit) +
+                          " to " + std::to_string(kMaxFrameLimit) + ", keeping no limit");
             } else {
                 warn("ignoring unknown key '" + key + "'");
             }
@@ -555,6 +567,11 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
             "config version 9: migrated to " + std::to_string(kSchemaVersion) +
             " (the screen filter is off; every stored value kept)");
         break;
+    case kSchemaVersionV10:
+        report.messages.push_back(
+            "config version 10: migrated to " + std::to_string(kSchemaVersion) +
+            " (vsync is on with no frame limit; every stored value kept)");
+        break;
     case kSchemaVersion:
         // A CURRENT document always carries the folder key — serialize() writes it even when
         // no folder is remembered — so its absence is a hand-edit or a lossy writer, and the
@@ -621,7 +638,11 @@ std::string serialize(const UserSettings& settings) {
         << "resolution = ";
     if (settings.resolution.width <= 0 || settings.resolution.height <= 0) out << "desktop";
     else out << settings.resolution.width << "x" << settings.resolution.height;
-    out << "\n\n";
+    out << "\n"
+        << "# Wait for the display between frames. Off responds faster and can show tearing.\n"
+        << "vsync = " << (settings.vsync ? "true" : "false") << "\n"
+        << "# The most frames drawn per second: off, or " << kMinFrameLimit << " to " << kMaxFrameLimit << ".\n"
+        << "frame_limit = " << (settings.frameLimit ? std::to_string(settings.frameLimit) : "off") << "\n\n";
 
     out << "[render]\n"
         << "# The Options screen's toon-rendering row (issue #21): the characters' diffuse\n"

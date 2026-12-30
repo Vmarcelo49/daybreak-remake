@@ -84,6 +84,9 @@ namespace settings {
 //
 // v10 added [render] post, the Options screen's screen-filter row (render/post_fx.h). A
 // v9 file is MIGRATED additively and the key takes "off", which is what v9 showed.
+//
+// v11 added [display] vsync and frame_limit. A v10 file is MIGRATED additively: vsync on and
+// no limit, which is how v10 ran.
 
 // The language a player who has not chosen gets, from the system's first language ("ja", "pt"...).
 // The empty sheet language is the game's own Japanese.
@@ -92,7 +95,8 @@ inline std::string languageForLocale(const std::string& systemLanguage) { return
 // The project's own rendezvous server. The file leaves it out, so a new build can move it.
 inline constexpr char kDefaultServer[] = "64.181.172.230:3939";
 
-inline constexpr int kSchemaVersion = 10;
+inline constexpr int kSchemaVersion = 11;
+inline constexpr int kSchemaVersionV10 = 10;
 inline constexpr int kSchemaVersionV9 = 9;
 inline constexpr int kSchemaVersionV8 = 8;
 inline constexpr int kSchemaVersionV7 = 7;
@@ -112,6 +116,10 @@ inline constexpr int kLegacyHeavyIndex = 5;
 // it accepts and what the file reads back cannot disagree.
 inline constexpr int kMaxPadButton = fnd::input::sdl3::kPadInputCount - 1;
 inline constexpr int kMaxScancode = 511;
+// The frame limits a file may carry; 0 is no limit. The floor keeps a typo from making the menu
+// that fixes it unusable.
+inline constexpr int kMinFrameLimit = 30;
+inline constexpr int kMaxFrameLimit = 1000;
 
 // The user config directory name under $XDG_CONFIG_HOME and the file inside it.
 inline constexpr const char* kAppDirectory = "daybreak-decomp";
@@ -146,6 +154,8 @@ struct UserSettings {
     std::string netServer = kDefaultServer;  // the rendezvous server, for room codes
     bool        fullscreen = false;
     DisplaySize resolution{0, 0};
+    bool        vsync = true;
+    int         frameLimit = 0;          // frames per second; 0 is no limit
     // Toon rendering (issue #21), the Options screen's first row. Off is the shipped
     // default (DAT_006cfcec is zero-initialised) and the state every banked capture was
     // made in.

@@ -1,5 +1,6 @@
 #include "gpu/gpu.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -275,6 +276,14 @@ bool configureSwapchain(Context& ctx, Swapchain& sc, uint32_t width, uint32_t he
         }
     }
     sc.presentMode = sc.supportsFifo ? WGPUPresentMode_Fifo : caps.presentModes[0];
+    if (!sc.vsync) {
+        const WGPUPresentMode* end = caps.presentModes + caps.presentModeCount;
+        for (const WGPUPresentMode mode : {WGPUPresentMode_Immediate, WGPUPresentMode_Mailbox})
+            if (std::find(caps.presentModes, end, mode) != end) {
+                sc.presentMode = mode;
+                break;
+            }
+    }
     sc.width = width;
     sc.height = height;
 

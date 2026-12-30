@@ -277,6 +277,16 @@ int main() {
         live.postEffect = "crisp";   // the Options row's step
         CHECK(ui::toUserSettings(live).postEffect == "crisp");
     }
+    // So do the vsync and frame-limit rows.
+    {
+        settings::UserSettings document;
+        document.vsync = false;
+        document.frameLimit = 144;
+        ui::FrontendSettings live;
+        ui::applyUserSettings(live, document);
+        CHECK(!live.vsync && live.frameLimit == 144);
+        CHECK(!ui::toUserSettings(live).vsync && ui::toUserSettings(live).frameLimit == 144);
+    }
     ui::FrontendSettings fresh;
     fresh.resolutions = settings.resolutions;
     fresh.resolutionIndex = 2;   // what the new display happened to default to
