@@ -152,6 +152,9 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
         if (pos % kSelectPanelRows < kSelectDecideCell) {
             auto& slot = state_.slots[panel(c)];
             if (in.cancel && owner(panel(c)) < 0 && (slot.controller == c || slot.controller == 4)) {
+                // FUN_00409340 case 0: canceling a PLAYER panel frees the controller's
+                // +0x3ca0 ownership entry so it can select another panel as PLAYER later.
+                if (slot.controller == c && owned_[c] == panel(c)) owned_[c] = -1;
                 slot = FrontendSlot{};
                 return SelectAction::Changed;
             }
@@ -179,7 +182,12 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
     }
     auto& slot = state_.slots[panel(c)];
     if (phase == SelectPhase::Character) {
-        if (in.cancel) { slot = FrontendSlot{}; phase = SelectPhase::Team; return SelectAction::Changed; }
+        if (in.cancel) {
+            // FUN_00409340 case 2: the cancel clears +0x3ca0 only when it names this panel;
+            // a controller that already owns a different panel keeps that ownership.
+            if (owned_[c] == panel(c)) owned_[c] = -1;
+            slot = FrontendSlot{}; phase = SelectPhase::Team; return SelectAction::Changed;
+        }
         if (in.confirm) {
             // Off the diamond the panel is the original's RANDOM pick (FUN_00409340:305-317):
             // the portrait has been rolling characters (see the selection step below) and the
@@ -278,18 +286,35 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
         else if (in.cancel) { phase = SelectPhase::Character; slot.weapon = 0; }
     } else if (phase == SelectPhase::Hypermode) {
         if (in.up || in.down) slot.hypermode = cycle(slot.hypermode,in.up ? -1 : 1,3);
-        if (in.confirm) { phase = SelectPhase::Controller; slot.controller = c; }
+        if (in.confirm) {
+            phase = SelectPhase::Controller;
+            // FUN_00409340 case 4: re-editing its own panel clears the controller's ownership
+            // and opens on PLAYER; otherwise a controller that already owns another panel
+            // opens on COM (choice 1) and one that owns nothing opens on PLAYER (choice 0).
+            if (owned_[c] == panel(c)) owned_[c] = -1;
+            slot.controller = owned_[c] >= 0 ? 4 : c;
+        }
         else if (in.cancel) phase = SelectPhase::Weapon;
     } else if (phase == SelectPhase::Controller) {
-        // Online, each machine plays its own fighter.
-        if ((in.up || in.down) && state_.onlineHumans == 0) slot.controller = slot.controller == 4 ? c : 4;
+        // FUN_00409340 case 1: the PLAYER/COM toggle only runs while this controller owns no
+        // PLAYER panel (+0x3ca0[controller] < 0). Online, each machine plays its own fighter.
+        if ((in.up || in.down) && state_.onlineHumans == 0 && owned_[c] < 0)
+            slot.controller = slot.controller == 4 ? c : 4;
         if (in.confirm) {
-            // A controller may drive one panel, FUN_00409340 +0x3ca0.
-            if (slot.controller != 4)
-                for (int i=0;i<4;++i) if (i!=panel(c) && state_.slots[i].controller==c)
-                    state_.slots[i].controller=4;
+            // One PLAYER panel per controller (+0x3ca0): the first PLAYER panel stays PLAYER,
+            // and a later panel can only commit as COM. No earlier panel is demoted to COM.
+            if (slot.controller != 4) {
+                if (owned_[c] < 0 || owned_[c] == panel(c)) owned_[c] = panel(c);
+                else slot.controller = 4;
+            }
             slot.ready=true; phase=SelectPhase::Ready; cooldown_[c]=16;
-        } else if (in.cancel) phase=SelectPhase::Hypermode;
+        } else if (in.cancel) {
+            // FUN_00409340 case 1: canceling clears the panel's controller choice and frees
+            // +0x3ca0 only when that entry names this panel.
+            if (owned_[c] == panel(c)) owned_[c] = -1;
+            slot.controller = 4;
+            phase = SelectPhase::Hypermode;
+        }
     }
     return in.confirm || in.cancel || in.up || in.down || in.left || in.right ? SelectAction::Changed : SelectAction::None;
 }
