@@ -768,7 +768,8 @@ if(NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(online_flow_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 500 LABELS asset)
     add_test(NAME online_result_race COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/online_result_race.py
         $<TARGET_FILE:daybreak> ${CMAKE_CURRENT_SOURCE_DIR}/Higurashi-Daybreak)
-    set_tests_properties(online_result_race PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 220 LABELS "asset;frontend;net;slow")
+    # Alone: it times two games' confirmations, and failed beside other games under ctest -j.
+    set_tests_properties(online_result_race PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 220 RUN_SERIAL TRUE LABELS "asset;frontend;net;slow")
     add_test(NAME online_join_feedback COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/online_join_feedback.py
         $<TARGET_FILE:daybreak> $<TARGET_FILE:netctl> ${CMAKE_CURRENT_SOURCE_DIR}/Higurashi-Daybreak)
     set_tests_properties(online_join_feedback PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300 LABELS asset)

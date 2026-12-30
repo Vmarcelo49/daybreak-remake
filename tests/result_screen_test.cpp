@@ -21,22 +21,21 @@ int main() {
     CHECK(ui::winnerPortraitCount(1)==1);
     CHECK(ui::winnerPortraitCount(2)==2);
     CHECK(ui::winnerPortraitCount(3)==2);   // the original's two slots are the cap
-    // The losing track follows whoever plays here, on any panel: a player alone on any of the four,
-    // and a winner here outranks a loser. With only COMs there is nobody to lose.
+    // The losing track (FUN_00635d40): never in versus on one machine, by the local player's team on
+    // any panel online, and by the blue team in story.
     for (int panel = 0; panel < 4; ++panel)
         for (int winner = 0; winner < 2; ++winner) {
-            ui::FrontendState alone;
-            alone.resultWinner = winner;
-            alone.slots[static_cast<size_t>(panel)].controller = 0;
-            CHECK(alone.resultLost() == (panel / 2 != winner));
+            ui::FrontendState state;
+            state.resultWinner = winner;
+            state.slots[static_cast<size_t>(panel)].controller = 0;
+            CHECK(!state.resultLost());
+            state.onlineHumans = 2;
+            CHECK(state.resultLost() == (panel / 2 != winner));
         }
-    for (int winner = 0; winner < 2; ++winner) {
-        ui::FrontendState state;
-        state.resultWinner = winner;
-        CHECK(!state.resultLost());
-        state.slots[0].controller = 0;
-        state.slots[2].controller = 1;
-        CHECK(!state.resultLost());
-    }
+    ui::FrontendState story;
+    story.story.active = true;
+    CHECK(!story.resultLost());
+    story.resultWinner = 1;
+    CHECK(story.resultLost());
     return 0;
 }
