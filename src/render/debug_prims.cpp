@@ -11,16 +11,8 @@
 namespace render {
 namespace {
 
-WGPUStringView sv(const char* s) { return WGPUStringView{s, WGPU_STRLEN}; }
-
-// Zero-init leaves compare and every op Undefined; nothing here uses stencil, but the
-// state has to be legal anyway. Same helper, same reason, as scene_renderer.cpp.
-void setStencilOps(WGPUStencilFaceState& s) {
-    s.compare = WGPUCompareFunction_Always;
-    s.failOp = WGPUStencilOperation_Keep;
-    s.depthFailOp = WGPUStencilOperation_Keep;
-    s.passOp = WGPUStencilOperation_Keep;
-}
+using gpu::setStencilOps;
+using gpu::sv;
 
 // The depth format the pass must match to attach the scene's depth view: one
 // definition, in scene_renderer.h, because WebGPU validates the pipeline against the
@@ -165,28 +157,11 @@ WGPURenderPipeline DebugPrims::pipelineFor(WGPUTextureFormat format, DepthMode d
     WGPUColorTargetState target = {};
     target.format = format;
     target.writeMask = WGPUColorWriteMask_All;
-    WGPUBlendState blendState = {};
-    if (blend == kInvert) {
-        blendState.color.srcFactor = WGPUBlendFactor_OneMinusDst;
-        blendState.color.dstFactor = WGPUBlendFactor_Zero;
-        blendState.alpha.srcFactor = WGPUBlendFactor_Zero;
-        blendState.alpha.dstFactor = WGPUBlendFactor_One;
-    } else if (blend == kAdditive) {
-        // The DX9 UnlitCubePass(alphaBlend = true) pair: fire-and-forget additive,
-        // which is how a bright debug line stays legible over a dark stage.
-        blendState.color.srcFactor = WGPUBlendFactor_SrcAlpha;
-        blendState.color.dstFactor = WGPUBlendFactor_One;
-        blendState.alpha.srcFactor = WGPUBlendFactor_One;
-        blendState.alpha.dstFactor = WGPUBlendFactor_One;
-    } else {
-        // The scene opaque-pass pair, so a caller can fade a line with its alpha.
-        blendState.color.srcFactor = WGPUBlendFactor_SrcAlpha;
-        blendState.color.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-        blendState.alpha.srcFactor = WGPUBlendFactor_One;
-        blendState.alpha.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-    }
-    blendState.color.operation = WGPUBlendOperation_Add;
-    blendState.alpha.operation = WGPUBlendOperation_Add;
+    // Additive is the DX9 UnlitCubePass(alphaBlend = true) pair, which keeps a bright line legible
+    // over a dark stage; straight alpha is the scene's opaque pass, so a line can fade.
+    const WGPUBlendState blendState = gpu::blendState(blend == kInvert     ? gpu::Blend::Invert
+                                                      : blend == kAdditive ? gpu::Blend::Additive
+                                                                           : gpu::Blend::Alpha);
     target.blend = &blendState;
 
     // Depth is pipeline state, which is why it is a variant rather than a switch at

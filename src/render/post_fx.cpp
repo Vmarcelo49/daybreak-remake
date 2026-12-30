@@ -9,7 +9,7 @@ namespace render {
 
 namespace {
 
-WGPUStringView sv(const char* s) { return WGPUStringView{s, WGPU_STRLEN}; }
+using gpu::sv;
 
 // The shader's Post uniform, field for field.
 struct PostUniform {

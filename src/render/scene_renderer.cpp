@@ -16,7 +16,8 @@
 namespace render {
 namespace {
 
-WGPUStringView sv(const char* s) { return WGPUStringView{s, WGPU_STRLEN}; }
+using gpu::setStencilOps;
+using gpu::sv;
 // The D experiment's key light (issue #25), resolved to the one uniform slot the shader
 // reads: a world-space direction the character-only term lights from (xyz) and the
 // strength the appearance carries (w). NprKey::Camera leans the key in from behind the
@@ -189,16 +190,6 @@ std::optional<Billboard> classifyBillboard(const xm::Mesh& mesh, const xm::Subme
 // COPY_BYTES_PER_ROW_ALIGNMENT is 256: a tightly packed RGBA row is only legal for
 // widths that happen to be multiples of 64. Pad the pitch and unpad on readback.
 uint32_t alignedRowPitch(uint32_t width) { return (width * 4u + 255u) / 256u * 256u; }
-
-void setStencilOps(WGPUStencilFaceState& s) {
-    // Zero-init would leave both ops Undefined; we never use stencil, but the state
-    // has to be legal anyway. Field-by-field: WGPU structs are not aggregate-assignable
-    // in C++.
-    s.compare = WGPUCompareFunction_Always;
-    s.failOp = WGPUStencilOperation_Keep;
-    s.depthFailOp = WGPUStencilOperation_Keep;
-    s.passOp = WGPUStencilOperation_Keep;
-}
 
 }  // namespace
 
@@ -1066,15 +1057,11 @@ bool SceneRenderer::ensureVisionPipeline(WGPUTextureFormat format, std::string& 
     fs.targetCount = 1;
     fs.targets = &colorTarget;
     WGPUDepthStencilState depth = {};
-    depth.format = WGPUTextureFormat_Depth24PlusStencil8;
+    depth.format = kSceneDepthFormat;
     depth.depthWriteEnabled = WGPUOptionalBool_False;
     depth.depthCompare = WGPUCompareFunction_Always;
-    for (WGPUStencilFaceState* s : {&depth.stencilFront, &depth.stencilBack}) {
-        s->compare = WGPUCompareFunction_Always;
-        s->failOp = WGPUStencilOperation_Keep;
-        s->depthFailOp = WGPUStencilOperation_Keep;
-        s->passOp = WGPUStencilOperation_Keep;
-    }
+    setStencilOps(depth.stencilFront);
+    setStencilOps(depth.stencilBack);
     WGPURenderPipelineDescriptor rpd = {};
     rpd.vertex.module = shader;
     rpd.vertex.entryPoint = sv("vs");
@@ -1400,30 +1387,10 @@ WGPURenderPipeline SceneRenderer::pipelineFor(WGPUTextureFormat format, Pass pas
         WGPUColorTargetState target = {};
         target.format = format;
         target.writeMask = WGPUColorWriteMask_All;
-        WGPUBlendState blend = {};
-        if (kind == Pass::Decal) {
-            blend.color.srcFactor = WGPUBlendFactor_Dst;
-            blend.color.dstFactor = WGPUBlendFactor_Zero;
-            blend.alpha.srcFactor = WGPUBlendFactor_Zero;
-            blend.alpha.dstFactor = WGPUBlendFactor_One;
-        } else if (kind == Pass::EffectInvert) {
-            blend.color.srcFactor = WGPUBlendFactor_OneMinusDst;
-            blend.color.dstFactor = WGPUBlendFactor_Zero;
-            blend.alpha.srcFactor = WGPUBlendFactor_Zero;
-            blend.alpha.dstFactor = WGPUBlendFactor_One;
-        } else if (kind == Pass::Effect) {
-            blend.color.srcFactor = WGPUBlendFactor_SrcAlpha;
-            blend.color.dstFactor = WGPUBlendFactor_One;
-            blend.alpha.srcFactor = WGPUBlendFactor_One;
-            blend.alpha.dstFactor = WGPUBlendFactor_One;
-        } else {
-            blend.color.srcFactor = WGPUBlendFactor_SrcAlpha;
-            blend.color.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-            blend.alpha.srcFactor = WGPUBlendFactor_One;
-            blend.alpha.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-        }
-        blend.color.operation = WGPUBlendOperation_Add;
-        blend.alpha.operation = WGPUBlendOperation_Add;
+        const WGPUBlendState blend = gpu::blendState(kind == Pass::Decal          ? gpu::Blend::Multiply
+                                                     : kind == Pass::EffectInvert ? gpu::Blend::Invert
+                                                     : kind == Pass::Effect       ? gpu::Blend::Additive
+                                                                                  : gpu::Blend::Alpha);
         target.blend = &blend;
 
         WGPUDepthStencilState depth = {};

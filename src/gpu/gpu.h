@@ -9,6 +9,39 @@
 
 namespace gpu {
 
+// A literal as webgpu.h takes it.
+inline WGPUStringView sv(const char* s) { return WGPUStringView{s, WGPU_STRLEN}; }
+
+// A stencil face that does nothing: zero-init leaves compare and every op Undefined, and the state
+// has to be legal even where nothing uses stencil. Field by field: WGPU structs are not
+// aggregate-assignable in C++.
+inline void setStencilOps(WGPUStencilFaceState& s) {
+    s.compare = WGPUCompareFunction_Always;
+    s.failOp = WGPUStencilOperation_Keep;
+    s.depthFailOp = WGPUStencilOperation_Keep;
+    s.passOp = WGPUStencilOperation_Keep;
+}
+
+// The blends the draws share. Alpha is D3DXSPRITE_ALPHABLEND's pair; Additive is SrcAlpha/One;
+// Multiply is dest = src * dst; Invert is src * (1 - dst), the negative over a white source.
+enum class Blend { Alpha, Additive, Multiply, Invert };
+inline WGPUBlendState blendState(Blend blend) {
+    WGPUBlendState state = {};
+    state.color.operation = state.alpha.operation = WGPUBlendOperation_Add;
+    if (blend == Blend::Alpha || blend == Blend::Additive) {
+        state.color.srcFactor = WGPUBlendFactor_SrcAlpha;
+        state.alpha.srcFactor = WGPUBlendFactor_One;
+        state.color.dstFactor = state.alpha.dstFactor =
+            blend == Blend::Alpha ? WGPUBlendFactor_OneMinusSrcAlpha : WGPUBlendFactor_One;
+    } else {
+        state.color.srcFactor = blend == Blend::Multiply ? WGPUBlendFactor_Dst : WGPUBlendFactor_OneMinusDst;
+        state.color.dstFactor = WGPUBlendFactor_Zero;
+        state.alpha.srcFactor = WGPUBlendFactor_Zero;
+        state.alpha.dstFactor = WGPUBlendFactor_One;
+    }
+    return state;
+}
+
 struct Context {
     WGPUInstance instance = nullptr;
     WGPUAdapter  adapter  = nullptr;

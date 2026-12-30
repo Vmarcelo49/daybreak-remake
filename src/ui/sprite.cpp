@@ -19,7 +19,7 @@ struct ViewportUniform {
     float w, h, pad0, pad1;
 };
 
-WGPUStringView sv(const char* s) { return WGPUStringView{s, WGPU_STRLEN}; }
+using gpu::sv;
 
 }  // namespace
 
@@ -397,13 +397,7 @@ WGPURenderPipeline SpriteRenderer::pipelineFor(WGPUTextureFormat format, std::st
     WGPUColorTargetState target = {};
     target.format = format;
     target.writeMask = WGPUColorWriteMask_All;
-    WGPUBlendState blend = {};
-    blend.color.srcFactor = WGPUBlendFactor_SrcAlpha;
-    blend.color.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-    blend.color.operation = WGPUBlendOperation_Add;
-    blend.alpha.srcFactor = WGPUBlendFactor_One;
-    blend.alpha.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-    blend.alpha.operation = WGPUBlendOperation_Add;
+    const WGPUBlendState blend = gpu::blendState(gpu::Blend::Alpha);
     target.blend = &blend;
 
     WGPUFragmentState fs = {};
