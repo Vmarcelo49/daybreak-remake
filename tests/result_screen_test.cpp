@@ -1,5 +1,6 @@
 #include <cstdio>
 #define CHECK(condition) do { if (!(condition)) { std::fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#condition); return 1; } } while (false)
+#include "frontend/frontend_state.h"
 #include "frontend/screen_result.h"
 #include "frontend/result_quote.h"
 int main() {
@@ -20,5 +21,22 @@ int main() {
     CHECK(ui::winnerPortraitCount(1)==1);
     CHECK(ui::winnerPortraitCount(2)==2);
     CHECK(ui::winnerPortraitCount(3)==2);   // the original's two slots are the cap
+    // The losing track follows whoever plays here, on any panel: a player alone on any of the four,
+    // and a winner here outranks a loser. With only COMs there is nobody to lose.
+    for (int panel = 0; panel < 4; ++panel)
+        for (int winner = 0; winner < 2; ++winner) {
+            ui::FrontendState alone;
+            alone.resultWinner = winner;
+            alone.slots[static_cast<size_t>(panel)].controller = 0;
+            CHECK(alone.resultLost() == (panel / 2 != winner));
+        }
+    for (int winner = 0; winner < 2; ++winner) {
+        ui::FrontendState state;
+        state.resultWinner = winner;
+        CHECK(!state.resultLost());
+        state.slots[0].controller = 0;
+        state.slots[2].controller = 1;
+        CHECK(!state.resultLost());
+    }
     return 0;
 }

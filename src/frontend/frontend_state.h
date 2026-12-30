@@ -89,6 +89,18 @@ struct FrontendState {
     StoryLadder story;
     int resultWinner = 0;
     std::array<ResultSlotStats, 4> resultStats{};
+    // Whether the result screen plays the losing track: somebody playing on this machine lost, and
+    // nobody playing here won. Online that is the original's rule (FUN_00635d40:226-236, the local
+    // player against the losing team's two seats). Offline the original always plays the winning
+    // track; losing to the COM sounding like a loss is a port rule.
+    bool resultLost() const {
+        bool won = false, lost = false;
+        for (size_t panel = 0; panel < slots.size(); ++panel) {
+            if (slots[panel].controller >= 4) continue;
+            (static_cast<int>(panel / 2) == resultWinner ? won : lost) = true;
+        }
+        return lost && !won;
+    }
     // Outcome numbers the result screen's quote rule reads (issue #20): the round's balloon
     // margin and whether BOTH winners ended below half HP (FUN_00635d40:288-318), plus the
     // match frame the quote alternative is picked from. The host measures them when the round

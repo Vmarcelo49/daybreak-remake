@@ -906,7 +906,6 @@ bool runInputTest(App& app) {
 static void playFrontendMusic(App& app, ui::ScreenId id) {
     // Decode independently of the device so muted/device-less runs retain VS
     // pacing, and a direct VS start has its duration before the factory runs.
-    const int localSide = app.frontend.slots[0].controller < 4 ? 0 : 1;
     // Scene 0x00's own track (FUN_00404ff0:0x405096, "data/bgm/titlesemi.ogg" at 0x6a14c0)
     // — the movie's audio is a separate stream and plays over it.
     const char* path = id == ui::ScreenId::Opening ? "data/bgm/titlesemi.ogg" :
@@ -914,7 +913,7 @@ static void playFrontendMusic(App& app, ui::ScreenId id) {
         id == ui::ScreenId::Select || id == ui::ScreenId::StoryTeam ? "data/bgm/select01.ogg" :
         id == ui::ScreenId::VsIntro ? "data/bgm/vs.ogg" :
         id == ui::ScreenId::Result && app.frontend.resultWinner >= 0 ?
-            (app.frontend.resultWinner == localSide ? "data/bgm/win.ogg" : "data/bgm/lose.ogg") : nullptr;
+            (app.frontend.resultLost() ? "data/bgm/lose.ogg" : "data/bgm/win.ogg") : nullptr;
     // Already playing exactly this track: leave it running. The host starts a scene's music
     // when its fade BEGINS (SDL_AppIterate), so by the time the factory constructs the scene
     // 25 frames later the track is up and restarting it here would cut the first bars —
