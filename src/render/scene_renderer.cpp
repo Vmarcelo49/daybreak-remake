@@ -2070,7 +2070,6 @@ bool SceneRenderer::renderScene(const Target& target, const std::vector<ViewCame
                 nullptr);
             drawBase = (uint32_t)(view * draws_.size() * xm::kDrawStride);
         }
-        WGPURenderPipeline boundPipelines[kPassCount] = {};
         // No pipeline bound in this view yet; the first draw always binds one.
         std::optional<Pass> current;
         bool currentNpr = false;
@@ -2094,13 +2093,13 @@ bool SceneRenderer::renderScene(const Target& target, const std::vector<ViewCame
             // run with no --npr flag never binds the second pipeline at all.
             const bool nprDraw = appearance_.nprActive() && d.toon && d.pass == Pass::Opaque;
             if (!current || d.pass != *current || nprDraw != currentNpr) {
-                WGPURenderPipeline& slot = boundPipelines[(int)d.pass];
-                if (!slot && !(slot = pipelineFor(target.format, d.pass, nprDraw, error))) {
+                const WGPURenderPipeline pipeline = pipelineFor(target.format, d.pass, nprDraw, error);
+                if (!pipeline) {
                     wgpuRenderPassEncoderEnd(pass);
                     wgpuRenderPassEncoderRelease(pass);
                     return false;
                 }
-                wgpuRenderPassEncoderSetPipeline(pass, slot);
+                wgpuRenderPassEncoderSetPipeline(pass, pipeline);
                 if (d.pass == Pass::Decal) wgpuRenderPassEncoderSetStencilReference(pass, 0);
                 current = d.pass;
                 currentNpr = nprDraw;

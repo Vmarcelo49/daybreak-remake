@@ -109,10 +109,6 @@ KNOWN_INERT = {
     "F mask scale 1, neutral tint":
         "#27: the mask only moves the band edge, and the band edge is invisible while the "
         "tint is neutral (model_wgsl.h:383)",
-    "E secondary normals in a fight scene":
-        "#27: the renderer caches ONE pipeline per pass, so a scene that draws its stage "
-        "first never takes the NPR vertex entry (scene_renderer.cpp, boundPipelines) - the "
-        "close-up probe above proves the technique itself draws",
 }
 
 

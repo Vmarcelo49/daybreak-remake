@@ -394,6 +394,9 @@ it; only the stage-less close-up, whose first opaque draw *is* a character, ever
 `fs_main`, which is why the defect hid for a whole issue. The reach sheet measures all nine
 arms in the fight and only E comes back identical.
 
+*Fixed 2026-12-30: the draw loop asks `pipelineFor`, which caches by pass and variant, so E draws in a
+fight scene and `npr_experiments` no longer lists it as inert. The measurements above are from before.*
+
 ### 8.3 What each technique would make a player notice (item 5)
 
 Numbers are the 1920x1080 close-up unless stated. "Reads" uses a declared bar — READS at
@@ -475,7 +478,7 @@ Out of scope for an evidence issue; each is small and named with its site.
 
 | # | defect | site | size |
 |---|---|---|---|
-| 1 | the NPR vertex entry never reaches a fight scene (E dead in `--versus`/`--match`/`--screen=battle`) | `src/render/scene_renderer.cpp`, `boundPipelines[kPassCount]` | ~4 lines |
+| 1 | the NPR vertex entry never reaches a fight scene (E dead in `--versus`/`--match`/`--screen=battle`) | `src/render/scene_renderer.cpp`, `boundPipelines[kPassCount]` | fixed 2026-12-30 |
 | 2 | the B curve is only a tint weight, so "bands" never band the shading | `src/shaders/model_wgsl.h:385` | ~3 lines + a shading decision |
 | 3 | the F mask has no band to hold: it moves the tint edge only | `src/shaders/model_wgsl.h:383` | follows #2 |
 | 4 | `--camera=auto` clips the top of a weaponed fighter at 16:9 (333 px of hair on row 0 at 1080p) | `src/main.cpp` auto framing | framing rule, not a bug in a technique |
