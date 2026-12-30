@@ -333,9 +333,11 @@ std::vector<std::string> selectEntryVoices(
             return;
         const int selectedPanel = menu.panel(controller);
         if (selectedPanel < 0 || selectedPanel >= (int)state.slots.size()) return;
-        const char* character =
-            frontendCharacterDirectory(state.slots[(size_t)selectedPanel].character);
-        if (character) voices.emplace_back(std::string("data/voice/entry/") + character);
+        const FrontendSlot& slot = state.slots[(size_t)selectedPanel];
+        const char* character = frontendCharacterDirectory(slot.character);
+        if (!character) return;
+        voices.emplace_back(std::string("data/voice/entry/") + character +
+                            (usesAlternateEntryVoice(slot.character, slot.weapon) ? "B" : ""));
     };
 
     if (input.separatePlayers) {
@@ -393,7 +395,7 @@ ScreenId SelectScreen::update(const ScreenInput& in) {
         const SelectTransition& transition=transitions[(size_t)player];
         if (transition.entered(SelectPhase::Ready)) sound_=3;
     }
-    // FUN_00409340 @0x409340:178-214 chooses the entry voice in the branch that commits the
+    // FUN_00409340 @0x409340:178-264 chooses the entry voice in the branch that commits the
     // controller/COM choice and enters Ready. Preserve every local player's event
     // when multiple panels confirm on one simulation tick.
     voiceQueue_.append(selectEntryVoices(state_, menu_, in, transitions));

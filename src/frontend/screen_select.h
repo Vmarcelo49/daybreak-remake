@@ -211,7 +211,17 @@ private:
     SelectRowSlide slide_;
 };
 
-// FUN_00409340 @0x409340:178-214 sets phase 8 (Ready) after the controller/COM
+// FUN_00409340:178-264 (the entry voice chosen on the final Controller -> Ready confirm):
+// the original selects the alternate B bank when the panel's character (+0x3d08) is
+// Rika (4) or Rena (0) and its weapon index (+0x3d18) is 2 (the third weapon); every
+// other combination uses the plain bank. The same test applies to human and COM panels.
+// The styled `_B%02d`, `B_B%02d` and `_C%02d` banks (:221-249) are gated by the network
+// voice-style byte +0x3cd4, which this port does not model.
+inline bool usesAlternateEntryVoice(int character, int weapon) {
+    return (character == 0 || character == 4) && weapon == 2;
+}
+
+// FUN_00409340 @0x409340:178-264 sets phase 8 (Ready) after the controller/COM
 // choice, then loads the character's entry voice. Keep this event mapper separate
 // from the screen so multi-controller transitions can be covered without graphics.
 std::vector<std::string> selectEntryVoices(
