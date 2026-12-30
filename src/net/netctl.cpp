@@ -19,6 +19,7 @@ const char kUsage[] =
     "  --server IP:PORT the rendezvous server: a host prints its room code, and --join-code needs it\n"
     "  --game DIR       install holding daybreak00.dat (default: $GAME_DIR or a parent directory)\n"
     "  --ticks N        frames to play (default 3600)\n"
+    "  --duel           host: one fighter a side, a room for two\n"
     "  --seed N         host: battle seed (default 1)\n"
     "  --time-limit S   round limit in seconds, the same for every peer (default: the match's own)\n"
     "  --delay N        input delay in frames (default 2)\n"
@@ -50,8 +51,9 @@ sim::SlotInput busy_hands(unsigned tick, unsigned peer) {
     return input;
 }
 
-net::MatchPlan default_plan(std::uint32_t seed, unsigned timeLimit) {
+net::MatchPlan default_plan(std::uint32_t seed, unsigned timeLimit, bool duel) {
     net::MatchPlan plan;
+    plan.duel = duel;
     plan.token = seed * 2654435761u + static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     plan.seed = seed;
     plan.timeLimitSeconds = timeLimit;
@@ -67,7 +69,7 @@ sim::BattleConfig battle_config(const net::MatchPlan& plan, const std::string& g
     config.rules = plan.rules;
     for (size_t i = 0; i < plan.slots.size(); ++i) {
         const net::PlanSlot& slot = plan.slots[i];
-        config.slots[i] = {slot.character, slot.weapon, slot.peer < 0, slot.costume, slot.specialMode};
+        config.slots[i] = {slot.character, slot.weapon, slot.peer < 0, slot.costume, slot.specialMode, !plan.duel || i % 2 == 0};
     }
     return config;
 }
@@ -81,7 +83,7 @@ int main(int argc, char** argv) try {
     std::string join, joinCode, server, proxy, gameDir, logPath;
     long long forcedHash = -1;
     int corruptFrame = -1;
-    bool outcomeTest = false;
+    bool outcomeTest = false, duel = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto value = [&]() -> const char* {
@@ -102,6 +104,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--log") logPath = value();
         else if (arg == "--game-hash") forcedHash = std::atoll(value());
         else if (arg == "--test-corrupt-frame") corruptFrame = std::atoi(value());
+        else if (arg == "--duel") duel = true;
         else if (arg == "--test-outcome") outcomeTest = true;
         else {
             std::cout << kUsage;
@@ -130,7 +133,7 @@ int main(int argc, char** argv) try {
     net::Address serverAddress;
     if (!server.empty() && !net::parse_address(server, serverAddress)) throw std::runtime_error("bad --server");
     if (!joinCode.empty() && server.empty()) throw std::runtime_error("--join-code needs --server");
-    net::Lobby lobby = hostPort >= 0 ? net::Lobby::host(socket, default_plan(seed, timeLimit), gameHash, serverAddress)
+    net::Lobby lobby = hostPort >= 0 ? net::Lobby::host(socket, default_plan(seed, timeLimit, duel), gameHash, serverAddress)
                        : !joinCode.empty() ? net::Lobby::join_code(socket, serverAddress, joinCode, gameHash)
                                            : net::Lobby::join(socket, hostAddress, gameHash);
     bool printedCode = false;
@@ -212,7 +215,7 @@ int main(int argc, char** argv) try {
         }
     }
     std::string owners;
-    for (unsigned i = 0; i < 4; ++i) owners += battle.slot_is_cpu(i) ? "C" : "H";
+    for (unsigned i = 0; i < 4; ++i) owners += plan.duel && i % 2 ? "-" : battle.slot_is_cpu(i) ? "C" : "H";
     std::printf("{\"peer\":%d,\"frames\":%d,\"rollbacks\":%u,\"replayed\":%u,\"desyncs\":%u,\"first_desync\":%d,"
                 "\"disconnects\":%u,\"skipped\":%u,\"round_over\":%d,\"slots\":\"%s\",\"worst_ms\":%.2f}\n",
                 lobby.local_peer(), finalFrame, stats.rollbacks, stats.replayedTicks, stats.desyncs, stats.firstDesyncFrame,

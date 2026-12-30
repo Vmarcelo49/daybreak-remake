@@ -3,14 +3,16 @@
 
 Headless, over localhost, with scripted buttons. Agreement between peers, not with the original.
 
-Two walks, because the second one is a bug the first one could not see:
+Three walks, because the second one is a bug the first one could not see:
   * four players, everyone pressing, walk the whole loop;
   * two players where ONLY THE HOST PRESSES after the round. The result screen's win text ->
     report -> done beats advance on a confirm, so a confirm read from each machine's own pad
     walked each machine's timeline separately: the peer that pressed reached the lobby while the
     other sat on the report for the rest of the run (the owner's two-machine report). Both peers
-    must still walk result -> netplaylobby.
+    must still walk result -> netplaylobby;
+  * a duel, in which only the host is told the format, so the joiner has to take it from the room.
 """
+import concurrent.futures
 import pathlib
 import re
 import socket
@@ -43,11 +45,12 @@ def select_own_panel(start):
     return [press(start + 16 * i, "JUMP") for i in range(5)]
 
 
-def host_script(presses_after_round):
+def host_script(presses_after_round, duel=False):
     # After the panel: to the decide cell, start the stage page, 60 seconds, and start the match.
     lines = ["60 WAIT netplaylobby\n", press(100, "JUMP"), "130 WAIT select\n"]
     lines += select_own_panel(300)
-    lines += [press(460, "DOWN"), press(480, "DOWN")]
+    # A duel's selection has one panel a side, so the decide cell is one row away.
+    lines += [press(460, "DOWN")] if duel else [press(460, "DOWN"), press(480, "DOWN")]
     # Pressed again and again, since it waits until the other player has chosen.
     lines += [press(tick, "JUMP") for tick in range(520, 760, 24)]
     # A random stage skips the variation row: one down to the time limit (one step right is
@@ -75,15 +78,15 @@ def scenes(log):
     return re.findall(r"\[menu\] scene: (\w+)", log)
 
 
-def walk(daybreak, install, players, host_presses, join_presses, folder, tag):
+def walk(daybreak, install, players, host_presses, join_presses, folder, tag, duel=False):
     """Runs one room: the host plus `players - 1` joiners. True when every peer walked the loop."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    (folder / "host.txt").write_text(host_script(host_presses))
+    (folder / "host.txt").write_text(host_script(host_presses, duel))
     (folder / "join.txt").write_text(join_script(join_presses))
     common = ["--headless", "--no-audio", f"--install={install}", f"--frames={FRAMES}", "--size=320x180"]
-    games = [("host", subprocess.Popen([daybreak, *common, f"--net-host={port}", f"--script={folder}/host.txt", f"--out={folder}/{tag}-host.ppm"],
+    games = [("host", subprocess.Popen([daybreak, *common, f"--net-host={port}", *(["--duel"] if duel else []), f"--script={folder}/host.txt", f"--out={folder}/{tag}-host.ppm"],
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"))]
     for peer in range(1, players):
         games.append((f"join {peer}", subprocess.Popen([daybreak, *common, f"--net-join=127.0.0.1:{port}", f"--script={folder}/join.txt", f"--out={folder}/{tag}-join{peer}.ppm"],
@@ -93,22 +96,23 @@ def walk(daybreak, install, players, host_presses, join_presses, folder, tag):
         out, _ = process.communicate(timeout=400)
         seen = scenes(out)
         net = re.findall(r"\[net\][^\n]*", out)
-        print(f"{role}: {' '.join(seen)}")
-        print(f"{role}: {net}, exit {process.returncode}")
+        print(f"{tag} {role}: {' '.join(seen)}")
+        print(f"{tag} {role}: {net}, exit {process.returncode}")
         first = seen.index("netplaylobby") if "netplaylobby" in seen else -1
         if seen[first:first + len(WALKED)] != WALKED:
-            print(f"FAIL: {role} did not walk {WALKED}")
+            print(f"FAIL: {tag} {role} did not walk {WALKED}")
             passed = False
         if not any(" 0 desyncs" in line for line in net):
-            print(f"FAIL: {role} has no clean match report")
+            print(f"FAIL: {tag} {role} has no clean match report")
             passed = False
         # The room fills panels in peer order and leaves the rest to the CPU, so the core must play
         # exactly the peers' seats as players. A match built before the VS hand-off reads no seats
         # and plays all four as COMs, which is trivially in sync and so passes every check above.
-        wanted_seats = "H" * players + "C" * (4 - players)
-        seats = re.findall(r"\[menu\] battle seats: (\w+)", out)
+        # In a duel the second player is the red side, and nobody sits beside either of them.
+        wanted_seats = "H-H-" if duel else "H" * players + "C" * (4 - players)
+        seats = re.findall(r"\[menu\] battle seats: (\S+)", out)
         if not seats or seats[0] != wanted_seats:
-            print(f"FAIL: {role} played seats {seats[:1]}, wanted {wanted_seats}")
+            print(f"FAIL: {tag} {role} played seats {seats[:1]}, wanted {wanted_seats}")
             passed = False
     return passed
 
@@ -209,10 +213,18 @@ def main():
         print("--- four players, every one pressing")
         if not walk(daybreak, install, 4, True, True, pathlib.Path(name), "all-press"):
             failed = True
-        # Only the host pressing: the joiner's result screen must follow it back to the room.
-        print("--- two players, only the host presses after the round")
-        if not walk(daybreak, install, 2, True, False, pathlib.Path(name), "one-press"):
-            failed = True
+        # Only the host pressing: the joiner's result screen must follow it back to the room. A
+        # second room plays a duel at the same time, and only its host is told so: the joiner has to
+        # learn it from the room. Together they are the four games of the walk above.
+        print("--- two rooms of two, a team match and a duel: only the host presses after the round")
+        rooms = []
+        for tag in ("one-press", "duel"):
+            folder = pathlib.Path(name) / tag
+            folder.mkdir()
+            rooms.append((folder, tag))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            if not all(list(pool.map(lambda room: walk(daybreak, install, 2, True, False, *room, duel=room[1] == "duel"), rooms))):
+                failed = True
     print("online_flow_check: failed" if failed else "online_flow_check: ok")
     return 1 if failed else 0
 

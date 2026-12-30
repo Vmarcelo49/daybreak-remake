@@ -839,6 +839,16 @@ if(NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
         ${CMAKE_CURRENT_SOURCE_DIR}/Higurashi-Daybreak --recipe=com --rounds=1 --frames=5000 --fighters=4)
     set_tests_properties(sim_frontend_flow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS asset)
 
+    # And a duel, chosen on the title: two rounds, with the second picked from the empty selection.
+    add_test(NAME duel_frontend_flow COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/release_flow_check.py $<TARGET_FILE:daybreak>
+        ${CMAKE_CURRENT_SOURCE_DIR}/Higurashi-Daybreak --recipe=duel)
+    set_tests_properties(duel_frontend_flow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS asset)
+    add_test(NAME duel_pvp_flow COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/release_flow_check.py $<TARGET_FILE:daybreak>
+        ${CMAKE_CURRENT_SOURCE_DIR}/Higurashi-Daybreak --recipe=duel-pvp)
+    set_tests_properties(duel_pvp_flow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS asset)
+
     # The browser's download against what the core reads. Skips without a prepared tree.
     add_test(NAME web_match_group_check COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/web_match_group_check.py $<TARGET_FILE:simctl>
@@ -1326,7 +1336,7 @@ set(DAYBREAK_AREA_FRONTEND
     result_title_test result_screen_test participant_layout_test select_menu_test
     update_notice_test update_screens_test
     select_cursor_test select_row_slidein_test stage_vs_test story_dialogue_test
-    story_script_test sim_frontend_flow online_flow_check online_join_feedback
+    story_script_test sim_frontend_flow duel_frontend_flow duel_pvp_flow online_flow_check online_join_feedback
     pause_overlay_panel pause_overlay_layout_test
 )
 

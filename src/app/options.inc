@@ -158,6 +158,7 @@ void usage() {
         "  --rollback-stress=N  with --out: every tick rewinds up to N ticks (1..8) and replays\n"
         "  --net-host=PORT    open an online room at once\n"
         "  --net-join=IP:PORT join an online room at once\n"
+        "  --duel             one fighter a side: with --screen the match, with --net-host the room\n"
         "  --text-keys=T:KEYS keyboard while a menu writes text, at frame T: AB<bs><left>\n"
         "                     <right><enter><esc>; comma-separated, for a headless test\n"
         "  --net-stress=N     with --out: GekkoNet rolls back N ticks on every tick and checks for desyncs\n"
@@ -539,6 +540,7 @@ bool parseArgs(int argc, char** argv, Options& o, std::string& error) {
             }
         }
         else if (a == "--lock-taps") o.lockTaps = true;
+        else if (a == "--duel") o.duel = true;
         else if (a.rfind("--", 0) == 0) {
             error = "unknown option " + a;
             return false;
@@ -551,6 +553,10 @@ bool parseArgs(int argc, char** argv, Options& o, std::string& error) {
     if (o.frames < 0) o.frames = 0;
     if (o.localPlayers < 0 || o.localPlayers > 4) {
         error = "--local-players takes 0..4 (the four controller slots)";
+        return false;
+    }
+    if (o.duel && (o.localPlayers > 2 || o.match || o.versus || o.storyTeam >= 0 || !o.story.empty())) {
+        error = "--duel is for the front end's versus and online matches, of one or two players";
         return false;
     }
     if (o.localPlayers > 0 && o.screen.empty()) {

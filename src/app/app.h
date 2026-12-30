@@ -151,6 +151,8 @@ struct Options {
     // assigning controllers 0..N-1 to the battle panels, so a headless run exercises the
     // per-controller camera/HUD path. 0 (default) keeps the historical single-view flow.
     int         localPlayers = 0;
+    // --duel: the front end's matches, and a room --net-host opens, have one fighter a side.
+    bool        duel = false;
     // --lock-taps: let those synthetic pads also tap LockSwitch (the per-view combat-target
     // cycle; issue #51 — the gesture never re-points a camera). Off by default so an
     // evidence run's fighters hold their targets and their framing stays put.

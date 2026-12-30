@@ -82,8 +82,14 @@ std::string find_game() {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // A duel leaves each team's second slot empty.
+    const bool duel = argc > 1 && std::string(argv[1]) == "--duel";
+    if (duel) {
+        --argc;
+        ++argv;
+    }
     if (argc < 5) {
-        std::fputs("usage: simfuzz CHARACTER WEAPON RUNS TICKS [FIRST_SEED [DUMP_FROM DUMP_TO]]\n", stderr);
+        std::fputs("usage: simfuzz [--duel] CHARACTER WEAPON RUNS TICKS [FIRST_SEED [DUMP_FROM DUMP_TO]]\n", stderr);
         return 2;
     }
     const int character = std::atoi(argv[1]), weapon = std::atoi(argv[2]);
@@ -126,6 +132,7 @@ int main(int argc, char** argv) {
             return sim::Slot{c, w, cpu};
         };
         config.slots = {sim::Slot{character, weapon, false}, other(true), other(false), other(true)};
+        if (duel) config.slots[1].present = config.slots[3].present = false;
         Fuzzer fuzz0(seed * 2 + 1), fuzz2(seed * 2 + 2);
         std::array<Watch, 4> watch{};
         std::array<int, 4> startHp{};

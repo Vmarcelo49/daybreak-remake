@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 
+#include "frontend/frontend_state.h"
 #include "frontend/screen.h"
 #include "frontend/update_notice.h"
 #include "ui/caption.h"
@@ -91,12 +92,16 @@ private:
     int selected_ = 0;   // FUN_00410d60.c:37: param_1[0x7c] (= +0x1f0) starts at 0
 };
 
+// The port's own choice on the VERSUS row, which the original has no word for: left and right turn it
+// between two teams of two and a duel. True when this input changed it.
+bool turnVersusFormat(const ScreenInput& in, int selected, bool& duel);
+
 // The screen itself: the three uploaded sheets plus the cursor machine. The constructor
 // is FUN_00410d60 (object 0x208 bytes, scene 1 of FUN_004020a0's switch); a load failure
 // leaves the screen unusable and is reported once through `error`.
 class TitleScreen : public Screen {
 public:
-    TitleScreen(SpriteRenderer& batch, std::string& error);
+    TitleScreen(SpriteRenderer& batch, FrontendState& state, std::string& error);
 
     ScreenId    update(const ScreenInput& in) override;
     void        draw(SpriteRenderer& batch) const override;
@@ -133,7 +138,9 @@ public:
 
 private:
     void drawNotice(SpriteRenderer& batch) const;
+    void drawVersusFormat(SpriteRenderer& batch) const;
 
+    FrontendState& state_;
     int       sheets_[kTitleSheetCount] = {-1, -1, -1};
     TitleMenu menu_;
     UpdateNoticeMenu notice_;
@@ -146,6 +153,6 @@ private:
 
 // makeScreen(ScreenId::Title)'s constructor. Null (with `error`) when one of the three
 // assets is in no bundle, decodes badly, or cannot be uploaded.
-std::unique_ptr<Screen> makeTitleScreen(SpriteRenderer& batch, std::string& error);
+std::unique_ptr<Screen> makeTitleScreen(SpriteRenderer& batch, FrontendState& state, std::string& error);
 
 }  // namespace ui

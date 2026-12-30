@@ -52,14 +52,20 @@ LocalBattleRoster make_roster(const BattleConfig& config) {
     LocalBattleRoster roster;
     unsigned controllers = 0;
     for (unsigned i = 0; i < 4; ++i) {
-        const Slot& slot = config.slots[i];
+        // The core loads a rig for every actor, so an empty slot borrows its team-mate's. The victory
+        // script is then the character's self-pair, which every character ships.
+        const bool present = config.slots[i].present;
+        if (!present && i % 2 == 0) throw std::invalid_argument("sim: a team's first slot cannot be empty");
+        const Slot& slot = config.slots[present ? i : i - 1];
         if (slot.weapon < 0 || slot.weapon >= weapon_count(slot.character))
             throw std::invalid_argument("sim: slot " + std::to_string(i) + " is not a legal combo");
         roster.character[i] = slot.character;
         roster.weapon[i] = slot.weapon;
         roster.option[i] = static_cast<unsigned char>(slot.costume);
         roster.costume[i] = static_cast<unsigned char>(slot.specialMode);
-        if (slot.cpu) {
+        if (!present) {
+            roster.owner[i] = -1;  // neither a CPU (4 and up) nor a controller
+        } else if (slot.cpu) {
             roster.owner[i] = 4;  // BattleCpuDriver::configure: owners >= 4 are CPU
         } else {
             roster.owner[i] = static_cast<int>(controllers);
@@ -76,6 +82,13 @@ LocalBattleRoster make_roster(const BattleConfig& config) {
     random.seed(config.seed);
     roster.simulation_random = random;
     return roster;
+}
+
+unsigned absent_slots(const BattleConfig& config) {
+    unsigned mask = 0;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!config.slots[i].present) mask |= 1u << i;
+    return mask;
 }
 
 AssetSearchPath mount_assets(const std::string& gameDir) {
@@ -151,7 +164,7 @@ struct Battle::Impl {
         combat.match.story_mode = roster.story_mode;
         if (config.timeLimitSeconds) combat.match.configure_time_limit(config.timeLimitSeconds * 60u);
         const auto env = StageEnvironment::decode(assets.read(stage_path(config.stage) + "/env.dat").bytes);
-        world.initialize(env.positions, {}, {}, {});
+        world.initialize(env.positions, {}, {}, {}, absent_slots(config));
         combat.configure_respawn(env.respawn_bounds());
         cameraAsset = BattleAnimatedCameraAsset::load(assets);
         update_cameras(true);
@@ -160,6 +173,7 @@ struct Battle::Impl {
     // RuntimeBattle::update_cameras, FUN_006358c0's per-actor camera service.
     void update_cameras(bool immediate) {
         for (unsigned i = 0; i < 4; ++i) {
+            if (world.absent(i)) continue;
             const auto pair = combat.target_availability[i].paired_actor;
             const unsigned owner = world.actors[i].motion.blocked && pair < 4 ? pair : i;
             const auto& actor = world.actors[owner];
@@ -389,7 +403,7 @@ void Battle::loadState(const BattleSnapshot& snapshot) {
 // RuntimeBattle::set_native_actor_owners, for a slot whose player left.
 void Battle::handSlotToCpu(unsigned slot) {
     auto owners = m_impl->roster.owner;
-    if (owners.at(slot) >= 4) return;
+    if (owners.at(slot) >= 4 || m_impl->world.absent(slot)) return;
     owners[slot] = 4;
     auto& combat = m_impl->combat;
     m_impl->cpu.set_actor_owners(owners, [&](unsigned actor, KeiichiCpuInput& input) { combat.handoff_native_cpu_input(actor, input); });
@@ -471,6 +485,7 @@ Battle::~Battle() = default;
 void Battle::step(const Inputs& inputs) {
     net::InputChannel::Frame frame{};
     for (unsigned i = 0; i < 4; ++i) {
+        if (m_impl->world.absent(i)) continue;
         frame[i].x = static_cast<std::int16_t>(inputs[i].x);
         frame[i].z = static_cast<std::int16_t>(inputs[i].z);
         // FUN_0041f580 acts on the tactics press's first tick only.
@@ -480,6 +495,8 @@ void Battle::step(const Inputs& inputs) {
     }
     m_impl->step(frame);
 }
+
+bool Battle::slotPresent(unsigned slot) const { return !m_impl->world.absent(slot); }
 
 ActorState Battle::actor(unsigned slot) const {
     const auto& combat = m_impl->combat;
@@ -551,7 +568,7 @@ LockRing Battle::lock_ring(unsigned slot) const {
     const auto& gauge = combat.special_gauges[slot];
     out.friendship = (gauge.mode & 255u) == 1 && gauge.active1;
     out.joint = targeting.joint_ticks != 0;
-    out.shared = !relationships.allies.empty() &&
+    out.shared = !relationships.allies.empty() && !m_impl->world.absent(relationships.allies.front()) &&
                  relationships.target_index == m_impl->world.actors.at(relationships.allies.front()).relationships.target_index;
     out.manualAim = (static_cast<unsigned>(combat.full_charge_manual_flag_[slot]) & 255u) != 0;
     return out;

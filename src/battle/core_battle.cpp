@@ -148,13 +148,26 @@ bool CoreFighter::core_pose(std::vector<glm::mat4>& worldOut) const {
 void CoreBattle::start(const BattleConfig& config, const std::array<const gameplay::CharacterMoves*, 4>& moves,
                        const std::array<const gameplay::WeaponDefinition*, 4>& weapons) {
     m_battle = std::make_unique<sim::Battle>(config);
-    for (unsigned i = 0; i < 4; ++i) m_fighters[i].bind(m_battle.get(), i, moves[i], weapons[i]);
+    m_fighters = {};
+    m_fighterCount = 0;
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        if (!config.slots[slot].present) continue;
+        const unsigned fighter = m_fighterCount++;
+        m_slots[fighter] = slot;
+        m_fighters[fighter].bind(m_battle.get(), slot, moves[fighter], weapons[fighter]);
+    }
     m_paused = false;
     m_roundReported = false;
     m_economy.reset();
     m_reported = {};
     m_driver = nullptr;
     m_roundAnnounced = false;
+}
+
+int CoreBattle::fighter_in(int slot) const {
+    for (unsigned i = 0; i < m_fighterCount; ++i)
+        if (static_cast<int>(m_slots[i]) == slot) return static_cast<int>(i);
+    return -1;
 }
 
 void CoreBattle::save_state(Snapshot& snapshot) const {
@@ -175,8 +188,8 @@ game::BattleFrame CoreBattle::step(const fnd::input::PlayerState* inputs[game::k
     game::BattleFrame frame;
     if (m_paused || !m_battle) return frame;
     Inputs next{};
-    for (unsigned i = 0; i < 4; ++i)
-        if (inputs[i]) next[i] = slot_input(*inputs[i]);
+    for (unsigned i = 0; i < m_fighterCount; ++i)
+        if (inputs[i]) next[m_slots[i]] = slot_input(*inputs[i]);
     if (!m_plan.empty()) next = script_inputs(m_plan, m_battle->tick());
     return m_driver ? m_driver->run(next) : advance(next);
 }
@@ -184,7 +197,7 @@ game::BattleFrame CoreBattle::step(const fnd::input::PlayerState* inputs[game::k
 void CoreBattle::apply_debug_keys(unsigned keys) {
     if (m_driver || !m_battle) return;
     m_battle->apply_debug_keys(keys);
-    for (CoreFighter& fighter : m_fighters) fighter.refresh();
+    for (unsigned i = 0; i < m_fighterCount; ++i) m_fighters[i].refresh();
 }
 
 std::string CoreBattle::debug_report(unsigned slot) const { return sim::debug_report(*m_battle, slot); }
@@ -218,7 +231,7 @@ game::BattleFrame CoreBattle::advance_stressed(const Inputs& inputs) {
 game::BattleFrame CoreBattle::advance_once(const Inputs& inputs) {
     game::BattleFrame frame;
     m_battle->step(inputs);
-    for (CoreFighter& fighter : m_fighters) fighter.refresh();
+    for (unsigned i = 0; i < m_fighterCount; ++i) m_fighters[i].refresh();
 
     // Position stays out of the key: a replay can move the same hit slightly. The occurrence stays
     // in, so two equal events on one tick are both reported.
@@ -248,7 +261,7 @@ game::BattleFrame CoreBattle::advance_once(const Inputs& inputs) {
             frame.soundCues.push_back({s.id, s.positional, toVec(s.position), s.system});
     for (const auto& v : events.voices)
         if (first_report(3, v.actor, std::hash<std::string>{}(v.path)))
-            frame.voiceCues.push_back({v.actor, v.path, v.positional, toVec(v.position)});
+            frame.voiceCues.push_back({fighter_in(v.actor), v.path, v.positional, toVec(v.position)});
 
     // FUN_006358c0: one listener at the selected actor's XYZ +150Y.
     const CoreFighter& listener = m_fighters[static_cast<size_t>(m_listener)];
@@ -273,27 +286,27 @@ game::BattleFrame CoreBattle::advance_once(const Inputs& inputs) {
     frame.roundOverSide = match.winner;
     m_roundReported = over;
     if (match.awardsReady)
-        for (size_t i = 0; i < m_fighters.size(); ++i) m_fighters[i].set_result_title(match.awards[i]);
+        for (unsigned i = 0; i < m_fighterCount; ++i) m_fighters[i].set_result_title(match.awards[m_slots[i]]);
     return frame;
 }
 
 game::LockRingView CoreBattle::lock_ring(int fighter) const {
     if (!m_battle) return {};
-    const LockRing ring = m_battle->lock_ring(static_cast<unsigned>(fighter));
-    return {ring.target, ring.invincible, ring.onAlly, ring.friendship, ring.joint, ring.shared, ring.manualAim};
+    const LockRing ring = m_battle->lock_ring(slot_of(fighter));
+    return {fighter_in(ring.target), ring.invincible, ring.onAlly, ring.friendship, ring.joint, ring.shared, ring.manualAim};
 }
 
 std::vector<game::DirectionWarningView> CoreBattle::direction_warnings(int fighter) const {
     std::vector<game::DirectionWarningView> out;
     if (!m_battle) return out;
-    for (const DirectionWarning& w : m_battle->direction_warnings(static_cast<unsigned>(fighter)))
+    for (const DirectionWarning& w : m_battle->direction_warnings(slot_of(fighter)))
         out.push_back({w.state, w.direction, w.ticks});
     return out;
 }
 
 int CoreBattle::cpu_command(int fighter, float& pulse) const {
     pulse = 0.f;
-    return m_battle ? m_battle->cpu_command(static_cast<unsigned>(fighter), pulse) : -1;
+    return m_battle ? m_battle->cpu_command(slot_of(fighter), pulse) : -1;
 }
 
 int CoreBattle::round_ticks_left() const {
@@ -304,7 +317,7 @@ int CoreBattle::round_ticks_left() const {
 
 game::BattleNotice CoreBattle::notice(int fighter) const {
     if (!m_battle) return {};
-    const NoticeState notice = m_battle->notice(static_cast<unsigned>(fighter));
+    const NoticeState notice = m_battle->notice(slot_of(fighter));
     return {notice.type, notice.scale};
 }
 
@@ -316,7 +329,7 @@ game::BattleResultNotice CoreBattle::result_notice() const {
 
 bool CoreBattle::camera_pose(int fighter, game::CameraPoseView& out) const {
     if (!m_battle) return false;
-    const CameraPose pose = m_battle->camera(static_cast<unsigned>(fighter));
+    const CameraPose pose = m_battle->camera(slot_of(fighter));
     out.eye = glm::vec3(pose.eye[0], pose.eye[1], pose.eye[2]);
     out.lookAt = glm::vec3(pose.lookAt[0], pose.lookAt[1], pose.lookAt[2]);
     out.fovY = pose.fovY;
@@ -329,10 +342,12 @@ void CoreBattle::for_each_shot(const std::function<void(const game::ShotView&)>&
     m_battle->for_each_projectile([&](const ProjectileState& p) {
         // The product's bullet models are loaded per owner from its weapon's rows; a scene
         // effect the core spawns from another item has no card there yet.
-        const auto* weapon = m_fighters[static_cast<size_t>(p.owner)].weapon();
+        const int owner = fighter_in(p.owner);
+        if (owner < 0) return;
+        const auto* weapon = m_fighters[static_cast<size_t>(owner)].weapon();
         if (!weapon || weapon->id != p.item) return;
         game::ShotView view;
-        view.owner = p.owner;
+        view.owner = owner;
         view.bulletRow = p.row;
         view.pos = glm::vec3(p.position[0], p.position[1], p.position[2]);
         view.modelMatrix = to_glm(p.modelMatrix);

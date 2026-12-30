@@ -215,6 +215,50 @@ void test_round_end(const std::string& game) {
     check(battle.match_state().timed, "the round reports its clock");
 }
 
+// A duel is slots 0 and 2 alone: nothing the empty ones hold may move, be hit or be aimed at, and the
+// round still ends by the clock and by a burst balloon.
+void test_duel(const std::string& game) {
+    auto config = match(game, 0, 0);
+    config.slots[1].present = config.slots[3].present = false;
+    check(run(config, 1800) == run(config, 1800), "the same duel repeats exactly");
+    for (const bool timed : {true, false}) {
+        auto round = config;
+        round.timeLimitSeconds = timed ? 60 : 0;
+        round.rules = timed ? std::array<int, 4>{100, 100, 100, 100} : std::array<int, 4>{50, 100, 40, 40};
+        const std::string name = timed ? "a timed duel" : "a duel to the burst";
+        sim::Battle battle(round);
+        check(battle.slotPresent(0) && !battle.slotPresent(1) && battle.slotPresent(2) && !battle.slotPresent(3),
+              name + ": only the first of each side fights");
+        const std::array<sim::ActorState, 2> before{battle.actor(1), battle.actor(3)};
+        bool still = true, aimed = true, unheard = true;
+        for (unsigned t = 0; t < 36000 && !battle.match_state().awardsReady; ++t) {
+            battle.step({});
+            for (int side = 0; side < 2; ++side) {
+                const sim::ActorState empty = battle.actor(static_cast<unsigned>(side * 2 + 1));
+                still &= empty.hp == before[side].hp && empty.state == before[side].state &&
+                         empty.position == before[side].position;
+                aimed &= battle.actor(static_cast<unsigned>(side * 2)).target == 2 - side * 2;
+            }
+            const int watched = battle.camera(0).actor;
+            aimed &= watched == 0 || watched == 2;
+            for (const auto& voice : battle.events().voices) unheard &= voice.actor % 2 == 0;
+        }
+        check(still, name + ": an empty slot moved, acted or was hurt");
+        check(aimed, name + ": something aimed at an empty slot");
+        check(unheard, name + ": an empty slot spoke");
+        check(battle.match_state().winner >= 0 && battle.match_state().finished, name + " ends with a winner");
+        check(battle.match_state().awards[0] >= 0 && battle.match_state().awards[2] >= 0, name + " gives both their titles");
+    }
+    config.slots[0].present = false;
+    bool threw = false;
+    try {
+        sim::Battle battle(config);
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw, "a side with nobody on it is refused");
+}
+
 // FUN_0043ffc0 case 0x15e writes +0x684 on every update of Rena+0's row 350: clip 0 from the
 // start, even on a whiff, so the Hyper EX's camera plays. Leaving the row clears it.
 void test_rena_ex_camera(const std::string& game) {
@@ -570,6 +614,7 @@ int main() {
     test_invalid_combos_are_rejected(game);
     test_presentation_events(game);
     test_round_end(game);
+    test_duel(game);
     test_rena_ex_camera(game);
     test_hud_values(game);
     test_positional_sounds(game);

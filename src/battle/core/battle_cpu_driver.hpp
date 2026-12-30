@@ -91,7 +91,7 @@ struct BattleCpuDriver {
    // horizontal movement replaces it only when that movement actually runs.
    actor.collision_distance=context.obstacle_distance;
    context.target_index=r.target_index;context.ally_target_index=world.actors.at(r.allies.at(0)).relationships.target_index;
-   context.nearest_target_request=cpu_nearest_target_request(r.target_index,combat.targeting[i].cooldown,
+   if(r.opponents.size()>1)context.nearest_target_request=cpu_nearest_target_request(r.target_index,combat.targeting[i].cooldown,
     {squared(r.opponents.at(0)),squared(r.opponents.at(1))},
     {damage_signed(combat.stagger[r.opponents[0]].invincible),damage_signed(combat.stagger[r.opponents[1]].invincible)});
    advance_roster_cpu(combat.action_binding(i).character,states[i],frame.slots[i],context,random);

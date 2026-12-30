@@ -25,6 +25,8 @@ void openUrl(const char* url);
 
 struct Words { const char* ja; const char* en; };
 inline const char* say(const Words& words) { return sheetLanguage().empty() ? words.ja : words.en; }
+// The same in both languages, as the original's own VS is.
+inline const char* matchFormatName(bool duel) { return duel ? "1 VS 1" : "2 VS 2"; }
 
 
 // The backgrounds carry their old title and rows in the photo: each column blends across the hole.

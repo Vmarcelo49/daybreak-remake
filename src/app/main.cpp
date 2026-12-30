@@ -404,6 +404,7 @@ static std::uint32_t onlineSelectionHash(const ui::FrontendState& state) {
         mix(slot.costume);
         mix(slot.controller);
     }
+    mix(state.duel);
     mix(state.stage);
     mix(state.variation);
     mix(state.timeLimit);
@@ -1071,14 +1072,15 @@ static bool enterFrontendBattle(App& app) {
             if (!selected) app.frontend.slots[i] = ui::FrontendSlot{};
         }
     }
-    // The core always plays four actors. FUN_0040d130 gives each unselected slot a random
-    // COM (character, weapon, mode, costume), as the bundle's prepare_local_roster does; the
-    // draws here are the port's own, not the battle RNG's.
+    // A match is two teams of two unless it is a duel. FUN_0040d130 gives each unselected slot a
+    // random COM (character, weapon, mode, costume), as the bundle's prepare_local_roster does;
+    // the draws here are the port's own, not the battle RNG's.
     std::mt19937 fill(static_cast<uint32_t>(app.logicTicks) * 2654435761u + 1u);
     for (int panel = 0; panel < 4; ++panel) {
         ui::FrontendSlot& slot = app.frontend.slots[panel];
-        if (slot.character >= 0) continue;
+        if (slot.character >= 0 && app.frontend.panelOpen(panel)) continue;
         slot = ui::FrontendSlot{};
+        if (!app.frontend.panelOpen(panel)) continue;
         slot.character = static_cast<int>(fill() % gameplay::kCharacterCount);
         slot.weapon = static_cast<int>(fill() % gameplay::weaponCountForCharacter(slot.character));
         slot.hypermode = static_cast<int>(fill() % 3);
@@ -1466,6 +1468,7 @@ static void applyMenuScript(App& app, ui::ScreenInput& in) {
 // --match uses, so a script drives the menu through the vocabulary the DX9 suite speaks.
 bool initScreens(App& app) {
     ui::ScreenId id = ui::ScreenId::Quit;
+    app.frontend.duel = app.frontend.versusDuel = app.frontend.onlineDuel = app.opts.duel;
     if (!app.opts.story.empty()) app.frontend.storyScript = "data/scenario/" + app.opts.story + ".txt";
     // No --screen and a plain launch means the original's boot scene, 0x00 (resolveBootOpening
     // decided that); anything else here has to name an id the parser knows.

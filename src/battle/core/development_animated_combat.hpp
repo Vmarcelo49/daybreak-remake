@@ -511,7 +511,7 @@ public:
    if(match.story_sound>=0)queue_sound({0,unsigned(match.story_sound),{},BattleSoundMode::Plain,false,true,false});
    if(native_host_&&!was_timed_out&&match.timed_out)native_host_->timeout(unsigned(match.winner));
    if(startup.enabled&&phase==2){
-    if(match.timed_out)last_defeat_attacker=unsigned(match.winner)*2+1;
+    if(match.timed_out)last_defeat_attacker=unsigned(match.winner)*2+(world.absent(unsigned(match.winner)*2+1)?0:1);
     else for(unsigned i=0;i<4;++i){
      if(defeated_flags[i]){
       if(remaining_battle_resource(team_limits_[i/2],teams_.score[i/2])>0){startup.notice_type[i]=1;startup.notice_ticks[i]=120;startup.notice_scale[i]=8;}
@@ -1547,7 +1547,7 @@ public:
   startup_blocked_this_frame_=startup.warming_up();startup.begin_frame();
   frame_admission_={scene_phase(),last_defeat_attacker};scene_services_prepared_=false;
   for(unsigned i=0;i<4;++i)phase_commands_blocked_[i]=startup.enabled?frame_admission_.blocks_commands(i):startup_blocked_this_frame_;
-  frame_schedule_=modern_contacts_?make_battle_frame_schedule(time_stop_ticks):BattleFrameSchedule{};
+  frame_schedule_=modern_contacts_?make_battle_frame_schedule(time_stop_ticks,world.absent_mask):BattleFrameSchedule{};
   fixture_mask|=(~frame_schedule_.actor_mask)&15u;
   if(modern_contacts_&&!cached_world_ready_[0])refresh_actor_pose_cache(world);
   pose_body_admission_replayed_.fill(false);
@@ -3520,7 +3520,7 @@ public:
   for(unsigned i=0;i<4;++i)if(has_prepared_attack_suppression_?prepared_attack_suppression_[i]:status[i].duration[3]!=0)inputs[i].buttons&=~21u;
   has_prepared_attack_suppression_=false;
   if(modern_contacts_&&!frame_services_prepared_){
-   frame_schedule_=make_battle_frame_schedule(time_stop_ticks);body_frozen_mask_=frozen_mask()|((~frame_schedule_.actor_mask)&15u);
+   frame_schedule_=make_battle_frame_schedule(time_stop_ticks,world.absent_mask);body_frozen_mask_=frozen_mask()|((~frame_schedule_.actor_mask)&15u);
   }
   const auto frozen=modern_contacts_?body_frozen_mask_:frozen_mask();
   if(!modern_contacts_){
@@ -3903,7 +3903,9 @@ private:
  void resolve_attack_contacts(BattleWorld& world,unsigned a,KeiichiNormalProjectile* projectile=nullptr,const BattleHitPipelineInput* projectile_input=nullptr){
   const auto& pos=projectile?projectile->position:world.actors[a].position;
   auto consume=[&](unsigned v,std::uint16_t flag){if(projectile){projectile->contacts[v]=flag;--projectile->capacity[v];}else contact_ledger[a].consume(v,flag);};
+   if(world.absent(a))return;
    for(unsigned v=0;v<4;++v){
+    if(world.absent(v))continue;
     if(projectile){if(projectile->contacts[v]||projectile->capacity[v]<=0)continue;}
     //637907 excludes body self only.637950 owns team/HP/flags admission.
     else if(v==a||(uses_recovered_actor(a)?!contact_ledger[a].eligible(v):contacted_[a][v]))continue;

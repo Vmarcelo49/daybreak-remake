@@ -78,7 +78,7 @@ const ScreenEntry kScreens[] = {
      }},
     {ScreenId::Title, [](SpriteRenderer& batch, FrontendState& state, std::string& error) {
          state.story.active = false;
-         return makeTitleScreen(batch,error);
+         return makeTitleScreen(batch,state,error);
      }},
     {ScreenId::Prologue, [](SpriteRenderer& batch, FrontendState&, std::string& error) {
          if (!gOpeningInput || !gOpeningAudio) {

@@ -24,6 +24,7 @@ Your original game keeps working as before.
 
 | Feature | What it means |
 |---|---|
+| **Duels** | One against one, on one PC, against the computer or online. Press left or right on VERSUS, or on HOST A ROOM, to switch between 2 VS 2 and 1 VS 1. |
 | **Online with rollback** | 2 to 4 players, with less input delay than waiting on the slowest connection. |
 | **Room codes** | Friends can join with a 4-letter code, usually without touching router settings. Joining by IP also works. |
 | **Windows and Linux** | Runs natively on Linux, and players on both systems can play each other. |

@@ -98,7 +98,7 @@ inline int syntheticMenuStartPanel(int controller) {
 //   controller 3 -> character 1 Mion    (two columns left, two rows up: 24 + 24)
 // The same four picks the one-tick version documented (0/2/4/1 = Rena/Keiichi/Rika/Mion), each
 // with weapon slot 0 — a character+weapon combo, never a bare fighter.
-inline SyntheticPadState syntheticMenuPadState(int controller, uint64_t tick) {
+inline SyntheticPadState syntheticMenuPadState(int controller, uint64_t tick, bool duel = false) {
     SyntheticPadState s;
     if (controller < 0 || controller > 3) return s;
     const uint64_t base = 4 + (uint64_t)controller * 12;
@@ -129,8 +129,9 @@ inline SyntheticPadState syntheticMenuPadState(int controller, uint64_t tick) {
         // swapped (screen_select.cpp: left/right cycle the row, up/down the column): 1 starts
         // on row 0 column 1 (one down), 2 and 3 start on row 1 (right, then down; 2 is one
         // column further left).
+        // A duel's second player starts on the red side's panel, so it changes column too.
         case 104:
-            s.right = controller >= 2;
+            s.right = controller >= 2 || (duel && controller == 1);
             break;
         case 108:
             s.down = true;

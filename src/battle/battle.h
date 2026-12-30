@@ -19,6 +19,9 @@ struct Slot {
     bool cpu = true;
     int costume = 0;   // the rig variant: 0 is data/<name>, N is data/<name>_<'A'+N>
     unsigned specialMode = 1;  // the hypermode's +0x318 value: 0 Oyashiro, 1 Friendship, 2 Kakera
+    // False leaves the slot empty. Only a team's second slot, 1 or 3, may be: a duel empties both.
+    // The other fields are then ignored.
+    bool present = true;
 };
 
 struct BattleConfig {
@@ -239,6 +242,9 @@ public:
 
     void step(const Inputs& inputs);
 
+    // False for a slot nobody fights in. The queries below still answer for one, with an actor that
+    // never moves, acts or is hit.
+    bool slotPresent(unsigned slot) const;
     ActorState actor(unsigned slot) const;
     unsigned tick() const;
     unsigned scene_phase() const;

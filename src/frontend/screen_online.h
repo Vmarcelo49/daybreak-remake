@@ -20,8 +20,8 @@ struct OnlineContext {
     bool handedOff = false;
 };
 
-// Opens a room or joins one, leaving state.online set. False with `error` when the port cannot be
-// bound or the address cannot be read.
+// Opens a room, in the format state.onlineDuel says, or joins one, leaving state.online set. False
+// with `error` when the port cannot be bound or the address cannot be read.
 // announce asks the settings' server for a room code; --net-host stays off it, so a test never
 // reaches the public server.
 bool beginOnlineHost(FrontendState& state, int port, bool announce, std::string& error);

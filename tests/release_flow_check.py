@@ -15,7 +15,7 @@ never appeared. This script runs a recipe and asserts the evidence instead:
 Bounded timeouts: a run that stops advancing fails rather than hanging the gate.
 
 Usage:
-    release_flow_check.py <demo> <install> [--recipe 1v1|2v2|com|4p] [--rounds N]
+    release_flow_check.py <demo> <install> [--recipe 1v1|2v2|com|4p|duel|duel-pvp] [--rounds N]
                           [--frames N] [--out FILE] [--workdir DIR]
 """
 import os
@@ -41,6 +41,10 @@ RECIPES = {
             "scenes": ["select", "vs", "result"], "rounds": 3, "frames": 15500},
     "4p":  {"script": "frontend-4p.txt", "players": 4, "fighters": 4,
             "scenes": ["select", "vs", "result"], "rounds": 1, "frames": 5000},
+    "duel": {"script": "frontend-duel-rematch.txt", "players": 1, "fighters": 2,
+             "scenes": ["select", "vs", "result", "select", "vs", "result"], "rounds": 2, "frames": 10040},
+    "duel-pvp": {"script": "frontend-duel-rematch.txt", "players": 2, "fighters": 2,
+                 "scenes": ["select", "vs", "result", "select", "vs", "result"], "rounds": 2, "frames": 10040},
 }
 
 SCENE_RE = re.compile(r"\[menu\] scene: (\w+)")

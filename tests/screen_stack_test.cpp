@@ -235,6 +235,24 @@ void testTitleEntries() {
     checkInt("item enum order: Quit", 5, (long long)ui::TitleItem::Quit);
 }
 
+void testVersusFormat() {
+    std::printf("\nthe VERSUS row's format (a port rule):\n");
+    const int versus = (int)ui::TitleItem::Versus;
+    bool duel = false;
+    ScreenInput right;
+    right.right = true;
+    checkInt("right turns it", 1, ui::turnVersusFormat(right, versus, duel));
+    checkInt("to a duel", 1, duel);
+    ScreenInput left;
+    left.left = true;
+    ui::turnVersusFormat(left, versus, duel);
+    checkInt("left turns it back", 0, duel);
+    checkInt("no other row has one", 0, ui::turnVersusFormat(right, (int)ui::TitleItem::Story, duel));
+    right.confirm = true;
+    checkInt("a confirm is only a confirm", 0, ui::turnVersusFormat(right, versus, duel));
+    checkInt("so it stays", 0, duel);
+}
+
 void testTitleCursor() {
     std::printf("\ntitle cursor (FUN_00410f60.c:138-145):\n");
     ui::TitleMenu menu;
@@ -371,6 +389,7 @@ int main() {
     testMovieSkip();
     testTitleEntries();
     testTitleCursor();
+    testVersusFormat();
     testDrawAnchors();
     testParseScreenId();
     std::printf("\nchecks: %d, failures: %d\n", g_checks, g_failed);

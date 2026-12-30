@@ -381,6 +381,14 @@ is the one human's own camera. Every round re-enters an empty selection, so the
 OK path rolls again (`Chie 1`, then `Irie 2` measured) — the COM opponent, like
 the stage, is per round.
 
+The duel has a recipe of its own, which turns the title's VERSUS row to 1 VS 1 and plays two rounds
+with two fighters, against the computer and, as `duel-pvp`, between two players (`duel_frontend_flow` and
+`duel_pvp_flow` in the default tier):
+
+```bash
+python3 tests/release_flow_check.py build/linux/daybreak <game-dir> --recipe duel
+```
+
 ### 3.3 Four fighters (2v2), three rounds
 
 ```bash

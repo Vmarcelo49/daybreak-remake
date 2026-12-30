@@ -29,6 +29,8 @@ constexpr int kSelectBackCell = (kSelectPanelCols - 1) * kSelectPanelRows + kSel
 int cellForPanel(int panel) {
     return panel / kSelectPanelCols * kSelectPanelRows + panel % kSelectPanelCols;
 }
+// The panel a controller's cursor first appears on: its own, or in a duel the next side's.
+int firstPanel(int controller, bool duel) { return duel ? controller % 2 * 2 : controller; }
 // The per-character penalty costume cell (VA 0x6b72a0 in DaybreakDX.exe, 16 bytes; 0 = the
 // character has none). Read from the installed exe, like the earned-title names, so the table
 // stays out of this repository. -1 when the exe is not reachable.
@@ -116,7 +118,7 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
     int& pos = cursor_[c];
     if(pos<0) {
         if(!(in.confirm || in.cancel || in.up || in.down || in.left || in.right)) return SelectAction::None;
-        pos=cellForPanel(c);
+        pos=cellForPanel(firstPanel(c,state_.duel));
     }
     SelectPhase& phase = phase_[c];
     if (phase == SelectPhase::Ready) return SelectAction::None;
@@ -125,8 +127,9 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
             pos = cycle(pos / kSelectPanelRows, in.left ? -1 : 1, kSelectPanelCols) * kSelectPanelRows +
                   pos % kSelectPanelRows;
         else if (in.up || in.down)
-            pos = cycle(pos % kSelectPanelRows, in.up ? -1 : 1, kSelectPanelRows) +
-                  pos / kSelectPanelRows * kSelectPanelRows;
+            do pos = cycle(pos % kSelectPanelRows, in.up ? -1 : 1, kSelectPanelRows) +
+                     pos / kSelectPanelRows * kSelectPanelRows;
+            while (pos % kSelectPanelRows != kSelectDecideCell && !state_.panelOpen(panel(c)));
         if (in.confirm && pos % kSelectPanelRows == kSelectDecideCell) {
             if (pos == kSelectBackCell) return SelectAction::Back;
             for (auto p : phase_) if (p != SelectPhase::Team) return SelectAction::None;
@@ -137,7 +140,7 @@ SelectAction SelectMenu::updatePanel(const ScreenInput& in, int c) {
                 if (claimed < state_.onlineHumans) return SelectAction::None;
             }
             // FUN_0040d130: unset panels become COM with random character, weapon, mode and costume.
-            for (int i=0;i<4;++i) if (state_.slots[i].character < 0) {
+            for (int i=0;i<4;++i) if (state_.slots[i].character < 0 && state_.panelOpen(i)) {
                 auto& slot = state_.slots[i];
                 slot.character = state_.nextRandom() % gameplay::kCharacterCount;
                 slot.weapon =
@@ -429,6 +432,7 @@ void SelectScreen::draw(SpriteRenderer& b) const {
     for(int i=0;i<4;++i) if(menu_.shown(i)>=0)
         sprite(portraits_[menu_.shown(i)],{0,0,256,256},128,256,(i/2)*400.f+200,(i%2)*300.f+300,1,i>=2);
     sprite(shared_[1],{0,0,800,600},0,0,0,0);
+    if(state_.duel) b.pushSolid({0,300,800,300},{0,0,0,.55f});
     for(int c=0;c<4;++c) if(menu_.phase(c)==SelectPhase::Team) {
         int pos=menu_.cursor(c);
         if(pos<0) continue;

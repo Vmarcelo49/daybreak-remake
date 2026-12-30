@@ -24,6 +24,7 @@ first stable release, and the game updates itself from then on.
 | Area | State | Where |
 |---|---|---|
 | Combat | The vendored reference core is the only authority (M5 closed). Original-runtime parity: **not verified** | `src/battle/core/`, wrapper `src/battle/` |
+| Duel | One fighter a side, in versus and online: the core's slots 1 and 3 stay empty (`PATCHES.md`, 2026-12-30). A port rule, the original always fills four | `sim::Slot::present`, `FrontendState::duel`, `MatchPlan::duel` |
 | Story | Dialogue, ladder, retry, game over, endings, staff roll | `src/frontend/story_*`, `screen_story*` |
 | Language | Menus and HUD in English or Japanese. Dialogue is still Japanese | `src/ui/sheet_locale.*`, `assets/locale/en.txt`, `docs/TRANSLATION-INVENTORY.md` |
 | Options and settings | Our own settings file, never the original's | `src/frontend/screen_options.cpp`, `docs/USER-SETTINGS.md` |

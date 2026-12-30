@@ -6,6 +6,7 @@ namespace daybreak {
 // Displacement uses42cb50, so stage walls constrain each half independently.
 template<class Wall> void separate_battle_bodies(BattleWorld& world,Wall& wall){
  for(unsigned a=0;a<4;++a)for(unsigned b=a+1;b<4;++b){
+  if(world.absent(a)||world.absent(b))continue;
   auto& first=world.actors[a];auto& second=world.actors[b];
   if(first.motion.blocked||second.motion.blocked)continue; // +aecc proxy
   float x=first.position[0]-second.position[0],z=first.position[2]-second.position[2];

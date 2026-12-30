@@ -399,6 +399,48 @@ int main() {
               "this machine keeps only its own player on a controller");
     }
 
+    // A duel's selection: one panel a side, for two players here and for one against a COM.
+    for (const int players : {2, 1}) {
+        ui::FrontendState duel;
+        duel.duel = true;
+        duel.beginSelection();
+        check(duel.duel, "a new selection keeps the format");
+        ui::SelectMenu duelMenu(duel);
+        for (int c = 0; c < players; ++c) {
+            for (int press = 0; press < 5; ++press) duelMenu.update(confirm, c);
+            check(duelMenu.panel(c) == c * 2 && duelMenu.phase(c) == ui::SelectPhase::Ready, "each player starts on their own side");
+        }
+        for (int t = 0; t < 16; ++t) duelMenu.tick();
+        duelMenu.update(down);
+        check(duelMenu.cursor() == 2, "one down is the decide cell");
+        duelMenu.update(up);
+        check(duelMenu.panel() == 0, "and one up is the panel again");
+        duelMenu.update(up);
+        check(duelMenu.update(confirm) == ui::SelectAction::Stage, "a duel is decided");
+        check(duel.slots[0].controller == 0 && duel.slots[2].controller == (players == 2 ? 1 : 4), "the red side is the other player or a COM");
+        check(duel.slots[2].character >= 0, "and has a fighter");
+        check(duel.slots[1].character < 0 && duel.slots[3].character < 0, "the closed panels stay empty");
+    }
+    // Online, the third and fourth controllers never reach a duel, and the two machines get a side each.
+    {
+        ui::FrontendState duel;
+        duel.duel = true;
+        duel.onlineHumans = 2;
+        ui::SelectMenu duelMenu(duel);
+        for (int press = 0; press < 5; ++press) duelMenu.update(confirm, 0);
+        for (int t = 0; t < 16; ++t) duelMenu.tick();
+        duelMenu.update(down);
+        check(duelMenu.update(confirm) == ui::SelectAction::None, "an online duel waits for the second player");
+        for (int press = 0; press < 5; ++press) duelMenu.update(confirm, 1);
+        for (int t = 0; t < 16; ++t) duelMenu.tick();
+        check(duelMenu.update(confirm) == ui::SelectAction::Stage, "and starts once they chose");
+        net::MatchPlan plan;
+        ui::onlineHandoff(duel.slots, plan, 1);
+        check(plan.slots[0].peer == 0 && plan.slots[2].peer == 1 && plan.slots[1].peer == -1 && plan.slots[3].peer == -1,
+              "the plan seats the two players on opposite sides");
+        check(duel.slots[2].controller == 0 && duel.slots[0].controller == 4, "each machine plays its own side");
+    }
+
     std::printf("select_menu_test: %d failures\n",failures);
     return failures ? 1 : 0;
 }

@@ -28,7 +28,8 @@ inline std::string activityFighters(const ui::FrontendState& state) {
 }
 
 inline plat::Activity activityFor(ui::ScreenId screen, const ui::FrontendState& state) {
-    const char* const mode = state.online ? "Online match" : state.story.active ? "Story" : "Versus";
+    const char* const mode = state.online ? (state.duel ? "Online duel" : "Online match")
+                             : state.story.active ? "Story" : state.duel ? "Duel" : "Versus";
     switch (screen) {
         case ui::ScreenId::Select: return {mode, "Choosing fighters"};
         case ui::ScreenId::VsIntro:

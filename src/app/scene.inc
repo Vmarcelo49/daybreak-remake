@@ -699,7 +699,10 @@ static bool startCoreBattle(App& app, const MatchSetup& config) {
     core.stage = static_cast<unsigned>(std::atoi(stageDir.c_str() + std::min<size_t>(5, stageDir.size())));
     std::array<const gameplay::CharacterMoves*, 4> moves{};
     std::array<const gameplay::WeaponDefinition*, 4> weapons{};
-    for (int i = 0; i < 4; ++i) {
+    for (sim::Slot& slot : core.slots) slot.present = false;
+    for (int i = 0; i < config.fighterCount; ++i) {
+        // The core's slots are the selection's panels.
+        const size_t coreSlot = static_cast<size_t>(app.frontendMatch ? app.battleLaunch.fighters[i].panel : i);
         const std::string dir = charDirForSpec(app.opts.battleCharacters[i]);
         int character = -1;
         for (int c = 0; c < sim::character_count(); ++c)
@@ -713,28 +716,28 @@ static bool startCoreBattle(App& app, const MatchSetup& config) {
         }
         bool human = i == 0 && !app.frontendMatch;
         if (app.frontendMatch) {
-            const int controller = app.frontend.slots[app.battleLaunch.fighters[i].panel].controller;
+            const int controller = app.frontend.slots[coreSlot].controller;
             human = controller >= 0 && controller < 4;
 #ifdef DAYBREAK_ONLINE
             // Another machine's player has no controller here, and is no COM.
-            if (online) human = online->matchPlan.slots[static_cast<size_t>(app.battleLaunch.fighters[i].panel)].peer >= 0;
+            if (online) human = online->matchPlan.slots[coreSlot].peer >= 0;
 #endif
         }
         std::string specPath;
         int costume = 0;
         splitSuffix(app.opts.battleCharacters[i], specPath, costume);
-        core.slots[static_cast<size_t>(i)] = {character, slot, !human, costume,
-                                              app.opts.specialMode >= 0 ? static_cast<unsigned>(app.opts.specialMode)
-                                                                        : static_cast<unsigned>(config.hyper[i])};
+        core.slots[coreSlot] = {character, slot, !human, costume,
+                                app.opts.specialMode >= 0 ? static_cast<unsigned>(app.opts.specialMode)
+                                                          : static_cast<unsigned>(config.hyper[i])};
         moves[static_cast<size_t>(i)] = config.moves[i];
         weapons[static_cast<size_t>(i)] = weapon;
     }
-    // Who the core plays, slot by slot (H a player, here or on another machine; C the CPU). The one
+    // Who the core plays, slot by slot (H a player, here or on another machine; C the CPU; - nobody). The one
     // line that says whether a launch read the right seats: online it is built from the hand-off's
     // record, and a build that ran before the hand-off made every seat a CPU (tests/online_flow_check.py).
     {
         char seats[5] = {};
-        for (size_t i = 0; i < 4; ++i) seats[i] = core.slots[i].cpu ? 'C' : 'H';
+        for (size_t i = 0; i < 4; ++i) seats[i] = !core.slots[i].present ? '-' : core.slots[i].cpu ? 'C' : 'H';
         std::printf("[menu] battle seats: %s\n", seats);
     }
     try {
@@ -780,8 +783,9 @@ static bool initMatch(App& app) {
     std::array<size_t, 4> rigs{{app.scene.models.size(), app.scene.models.size(),
                                 app.scene.models.size(), app.scene.models.size()}};
     const int fighterCount = app.frontendMatch ? app.battleLaunch.fighterCount : app.opts.battleFighterCount;
-    if (fighterCount != 4) {
-        app.error = "the core plays four fighters, the launch built " + std::to_string(fighterCount);
+    const int wantedFighters = app.frontendMatch && app.frontend.duel ? 2 : 4;
+    if (fighterCount != wantedFighters) {
+        app.error = "the match needs " + std::to_string(wantedFighters) + " fighters, the launch built " + std::to_string(fighterCount);
         return false;
     }
     int found = 0;

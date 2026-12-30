@@ -28,7 +28,13 @@ TitleAction TitleMenu::update(const ScreenInput& in) {
     return TitleAction::None;
 }
 
-TitleScreen::TitleScreen(SpriteRenderer& batch, std::string& error) {
+bool turnVersusFormat(const ScreenInput& in, int selected, bool& duel) {
+    if (selected != (int)TitleItem::Versus || !(in.left || in.right) || in.confirm || in.up || in.down) return false;
+    duel = !duel;
+    return true;
+}
+
+TitleScreen::TitleScreen(SpriteRenderer& batch, FrontendState& state, std::string& error) : state_(state) {
     // The notice is text, which the original title has none of; the face is best-effort so
     // a missing font never costs the player the menu.
     std::string faceError;
@@ -98,11 +104,16 @@ ScreenId TitleScreen::update(const ScreenInput& in) {
             return ScreenId::Title;
         }
     }
+    if (turnVersusFormat(in, menu_.selected(), state_.versusDuel)) {
+        sound_ = 2;
+        return ScreenId::Title;
+    }
     const TitleAction action = menu_.update(in);
     sound_ = action == TitleAction::Moved ? 2 : (action == TitleAction::Activated ? 0 : -1);
     if (action != TitleAction::Activated) return ScreenId::Title;
 
     const TitleEntry& entry = kTitleEntries[menu_.selected()];
+    state_.duel = menu_.selected() == (int)TitleItem::Versus && state_.versusDuel;
     if (entry.next == ScreenId::Quit || screenAvailable(entry.next)) return entry.next;
 
     // Story and network scenes remain outside this offline front-end track (D6).
@@ -130,7 +141,23 @@ void TitleScreen::draw(SpriteRenderer& batch) const {
         batch.pushSprite(sheets_[(int)TitleSheet::Items], src, kTitleItemPivotX, kTitleItemPivotY,
                          kTitleItemX, kTitleItemStride * (float)i + kTitleItemY0);
     }
+    if (menu_.selected() == (int)TitleItem::Versus) drawVersusFormat(batch);
     if (notice_.visible()) drawNotice(batch);
+}
+
+// Beside the row it belongs to, and only while that row is the one the arrows would change.
+void TitleScreen::drawVersusFormat(SpriteRenderer& batch) const {
+    if (!faceLoaded_) return;
+    constexpr float kLeft = 520.f, kWidth = 150.f, kSize = 22.f;
+    const float top = kTitleItemY0 + kTitleItemStride * (float)TitleItem::Versus + 7.f;
+    const auto text = [&](const char* value, float x, UiColor colour) {
+        face_.draw(batch, value, x, top + 6.f, kSize / 64.f, colour, 1.2f);
+    };
+    const char* const format = matchFormatName(state_.versusDuel);
+    batch.pushSolid({kLeft, top, kWidth, 34.f}, kPanel);
+    text("<", kLeft + 10.f, kGold);
+    text(format, kLeft + (kWidth - face_.width(format) * kSize / 64.f) / 2.f, kWhite);
+    text(">", kLeft + kWidth - 10.f - face_.width(">") * kSize / 64.f, kGold);
 }
 
 void TitleScreen::drawNotice(SpriteRenderer& batch) const {
@@ -175,8 +202,8 @@ void TitleScreen::drawNotice(SpriteRenderer& batch) const {
     }
 }
 
-std::unique_ptr<Screen> makeTitleScreen(SpriteRenderer& batch, std::string& error) {
-    std::unique_ptr<TitleScreen> screen(new TitleScreen(batch, error));
+std::unique_ptr<Screen> makeTitleScreen(SpriteRenderer& batch, FrontendState& state, std::string& error) {
+    std::unique_ptr<TitleScreen> screen(new TitleScreen(batch, state, error));
     if (!screen->loaded()) {
         // Keep the asset-level reason (it names the file that missed) and add the one
         // thing a user can act on: which folder to point the port at.

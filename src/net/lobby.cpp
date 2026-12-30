@@ -151,6 +151,7 @@ std::vector<std::uint8_t> encode_plan(const MatchPlan& plan, std::uint8_t yourPe
     put<std::uint16_t>(out, echo);
     put<std::uint32_t>(out, plan.token);
     put<std::uint32_t>(out, plan.seed);
+    put<std::uint8_t>(out, plan.duel);
     put<std::uint8_t>(out, plan.peerCount);
     for (size_t i = 0; i < plan.peers.size(); ++i) {
         put_address(out, plan.peers[i]);
@@ -174,6 +175,7 @@ bool decode_plan(const std::vector<std::uint8_t>& packet, MatchPlan& plan, std::
     echo = in.get<std::uint16_t>();
     out.token = in.get<std::uint32_t>();
     out.seed = in.get<std::uint32_t>();
+    out.duel = in.get<std::uint8_t>() != 0;
     out.peerCount = in.get<std::uint8_t>();
     for (size_t i = 0; i < out.peers.size(); ++i) {
         out.peers[i] = in.address();
@@ -187,7 +189,7 @@ bool decode_plan(const std::vector<std::uint8_t>& packet, MatchPlan& plan, std::
     }
     out.started = in.get<std::uint8_t>() != 0;
     if (!in.ok || in.at != packet.size()) return false;
-    if (out.peerCount < 2 || out.peerCount > 4 || yourPeer >= out.peerCount) return false;
+    if (out.peerCount < 2 || out.peerCount > out.capacity() || yourPeer >= out.peerCount) return false;
     plan = out;
     return true;
 }
@@ -546,7 +548,7 @@ void Lobby::handle(const Address& from, const std::vector<std::uint8_t>& packet)
     if (hello.version != kCompatibilityVersion) return refuse(Refusal::WrongVersion);
     if (hello.gameData != m_gameData) return refuse(Refusal::WrongGameData);
     if (!known) {
-        if (m_plan.started || m_plan.peerCount >= 4) return refuse(Refusal::RoomFull);
+        if (m_plan.started || m_plan.peerCount >= m_plan.capacity()) return refuse(Refusal::RoomFull);
         known = m_plan.peerCount++;
         m_plan.clientIds[known] = hello.clientId;
         m_acked[known] = false;

@@ -16,6 +16,7 @@ bugs and work are tracked in GitHub issues; current architecture and status are 
 | Connection | Direct IP and port, plus NAT punching through a rendezvous server. No game traffic passes through a server |
 | Platforms | Linux and Windows play together. Web and macOS are out |
 | Matches | Versus, 2 to 4 humans, one per machine, with COM in the free slots, chosen together on the game's selection screen |
+| Duels | A room can be one against one instead: the host picks it on the HOST A ROOM row, the lobby's plan carries it, two players fill the room and slots 1 and 3 stay empty |
 | Disconnect | COM takes over the slot and the match goes on |
 
 Chosen here, and easy to change:
@@ -70,7 +71,8 @@ waiting. The digest is bounded and is not a cryptographic proof of equality; the
 hash is likewise not a proof of all possible simulation state. UDP cannot guarantee timely delivery
 during a partition, so an already displayed result can be withdrawn on a late abort, but no protocol
 can ensure simultaneous knowledge at all peers. This is a port-side online policy, not
-original-runtime evidence. Protocol 6 is incompatible with older builds.
+original-runtime evidence. Protocol 6 is incompatible with older builds,
+and so is protocol 7, whose plan says whether the room is a duel.
 
 **State.** GekkoNet saves a block of bytes, and ours holds heap. So `state_size` is 4: the block is an
 index into a ring of snapshots we own. This cannot serve spectators who join late, which are out of

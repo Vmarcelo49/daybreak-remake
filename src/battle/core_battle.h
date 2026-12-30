@@ -124,16 +124,19 @@ public:
         bool roundReported = false;
     };
 
+    // The product's fighters are the slots somebody fights in, in slot order, so a duel has two. Every
+    // `fighter` here is that index, including those `moves` and `weapons` are given by; a `slot` is
+    // the core's own, which is also the selection panel.
     void start(const BattleConfig& config, const std::array<const gameplay::CharacterMoves*, 4>& moves,
                const std::array<const gameplay::WeaponDefinition*, 4>& weapons);
 
-    int fighter_count() const override { return m_battle ? 4 : 0; }
-    int side(int fighter) const override { return fighter / 2; }
+    int fighter_count() const override { return m_battle ? static_cast<int>(m_fighterCount) : 0; }
+    int side(int fighter) const override { return static_cast<int>(slot_of(fighter) / 2); }
     const game::FighterView& fighter(int index) const override { return m_fighters[static_cast<size_t>(index)]; }
     const gameplay::MatchEconomy& economy() const override { return m_economy; }
-    int locked_target(int fighter) const override { return m_battle ? m_battle->actor(static_cast<unsigned>(fighter)).target : -1; }
+    int locked_target(int fighter) const override { return m_battle ? fighter_in(m_battle->actor(slot_of(fighter)).target) : -1; }
     int aim_target(int fighter) const override { return locked_target(fighter); }
-    int lock_pulse(int fighter) const override { return m_battle ? m_battle->actor(static_cast<unsigned>(fighter)).lockPulse : 0; }
+    int lock_pulse(int fighter) const override { return m_battle ? m_battle->actor(slot_of(fighter)).lockPulse : 0; }
     bool hud_hidden() const override { return m_battle && m_battle->hud_hidden(); }
     bool time_stop_active() const override { return m_battle && m_battle->time_stop_active(); }
     game::BattleNotice notice(int fighter) const override;
@@ -177,6 +180,10 @@ private:
     static constexpr unsigned kReportedTicks = 32;  // longer than any rollback
     static constexpr unsigned kStressRing = 9;
 
+    unsigned slot_of(int fighter) const { return m_slots[static_cast<size_t>(fighter)]; }
+    // -1 for an empty slot.
+    int fighter_in(int slot) const;
+
     game::BattleFrame advance_once(const Inputs& inputs);
     game::BattleFrame advance_stressed(const Inputs& inputs);
 
@@ -189,6 +196,8 @@ private:
     std::array<Inputs, kStressRing> m_stressInputs{};
     std::unique_ptr<sim::Battle> m_battle;
     std::array<CoreFighter, 4> m_fighters{};
+    std::array<unsigned, 4> m_slots{{0, 1, 2, 3}};
+    unsigned m_fighterCount = 0;
     gameplay::MatchEconomy m_economy{};
     std::vector<ScriptSpan> m_plan;
     bool m_paused = false;

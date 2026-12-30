@@ -42,6 +42,12 @@ struct FrontendState {
     int onlineMenuRow = 0;
     // Online, how many machines' players the selection screen must wait for. 0 offline.
     int onlineHumans = 0;
+    // The match's format: a duel has one fighter a side, on the upper panels. It is chosen before the
+    // selection screen, so beginSelection keeps it. The other two are what the title's VERSUS row
+    // and the online menu's host row are set to; an online room's format comes from its host.
+    bool duel = false, versusDuel = false, onlineDuel = false;
+    // Whether somebody fights from this panel.
+    bool panelOpen(int panel) const { return !duel || panel % 2 == 0; }
     // Entering (or re-entering) the select scene. The original destroys the current scene and
     // constructs the next one through the factory on every switch (FUN_00657c80:51-58), and
     // scene 3's own constructor initialises every per-slot field the scene owns: cursor

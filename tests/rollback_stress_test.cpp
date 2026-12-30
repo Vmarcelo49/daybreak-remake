@@ -156,6 +156,8 @@ int main() {
     run_match("4 humans, others", make_config(game, {human(4, 1), human(5, 2), human(6, 0), human(7, 1)}, 2, 2));
     run_match("1 human", make_config(game, {human(8, 2), com(9, 0), com(10, 1), com(11, 2)}, 3, 3));
     run_match("all COM", make_config(game, {com(12, 0), com(13, 1), com(14, 1), com(15, 0)}, 21, 4));
+    const sim::Slot nobody{0, 0, true, 0, 1, false};
+    run_match("duel", make_config(game, {human(2, 0), nobody, human(5, 0), nobody}, 1, 5));
     if (failures) {
         std::printf("rollback_stress_test: %d failure(s)\n", failures);
         return 1;

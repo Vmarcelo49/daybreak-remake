@@ -32,6 +32,11 @@ void words() {
     state.slots[2].character = 2;
     const plat::Activity versus = activityFor(ui::ScreenId::Battle, state);
     check(versus.what == "Versus" && versus.detail == "Rena & Mion vs Keiichi", "a versus battle");
+    ui::FrontendState duel = state;
+    duel.duel = true;
+    duel.slots[1] = {};
+    const plat::Activity alone = activityFor(ui::ScreenId::Battle, duel);
+    check(alone.what == "Duel" && alone.detail == "Rena vs Keiichi", "a duel");
     state.story.active = true;
     check(activityFor(ui::ScreenId::Battle, state).what == "Story", "a story battle");
     state.onlineCode = "WXYZ";

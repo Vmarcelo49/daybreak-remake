@@ -27,6 +27,9 @@ struct BattleActor {
 struct BattleWorld {
     std::array<BattleActor,4> actors;
     BattleTeams teams;
+    // PORT: slots with nobody in them, a bit each (PATCHES.md). The original always fills all four.
+    unsigned absent_mask=0;
+    bool absent(unsigned slot)const{return (absent_mask>>slot)&1u;}
     template<class FloorHost> void move_vertical(unsigned slot,float velocity,const FloorHost& floor){
         auto& actor=actors.at(slot);
         const auto result=floor.query(actor.position,velocity);
@@ -45,6 +48,7 @@ struct BattleWorld {
         add_battle_ally(a.relationships,other,b.ally_flag,other);
     }
     void add_opponent(unsigned self,unsigned other){
+        if(absent(self)||absent(other))return;
         auto& actor=actors.at(self);
         add_battle_opponent(actor.relationships,other,[&](BattleRelationships& r){
             const auto& target=actors.at(r.target);
@@ -57,11 +61,14 @@ struct BattleWorld {
     void initialize(const std::array<std::array<float,3>,4>& positions,
                     const std::array<std::uint8_t,4>& flags,
                     const std::array<std::uint8_t,4>& modes,
-                    const std::array<std::uint32_t,2>& resources){
+                    const std::array<std::uint32_t,2>& resources,unsigned absent_slots=0){
         // Check all inputs before changing an existing world.
         for(const auto& position:positions)for(float value:position)
             if(!std::isfinite(value))throw std::invalid_argument("Nonfinite battle spawn position");
         for(unsigned i=0;i<4;++i){actors[i]=BattleActor{};actors[i].position=positions[i];actors[i].ally_flag=flags[i];actors[i].relationships.mode=modes[i];}
+        absent_mask=absent_slots;
+        // An absent ally stays linked and aims at itself, so it never shares a fighter's target.
+        for(unsigned i=0;i<4;++i)if(absent(i))actors[i].relationships.target=actors[i].relationships.secondary_target=i;
         initialize_battle_teams(teams,resources,*this);
     }
 };

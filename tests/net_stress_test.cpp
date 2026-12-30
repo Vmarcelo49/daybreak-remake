@@ -38,10 +38,11 @@ sim::Inputs busy_inputs(unsigned tick) {
     return inputs;
 }
 
-sim::BattleConfig make_config(const std::string& game, bool humans) {
+sim::BattleConfig make_config(const std::string& game, bool humans, bool duel = false) {
     sim::BattleConfig config;
     config.gameDir = game;
     for (unsigned i = 0; i < 4; ++i) config.slots[i] = {static_cast<int>(i), 0, !humans};
+    if (duel) config.slots[1].present = config.slots[3].present = false;
     config.timeLimitSeconds = 30;
     return config;
 }
@@ -55,10 +56,10 @@ constexpr std::array<const gameplay::CharacterMoves*, 4> kNoMoves{};
 constexpr std::array<const gameplay::WeaponDefinition*, 4> kNoWeapons{};
 
 // A full match with an 8-tick rollback on every update ends where a plain match does.
-void test_full_match(const std::string& game, bool humans) {
+void test_full_match(const std::string& game, bool humans, bool duel = false) {
     sim::CoreBattle plain, stressed;
-    plain.start(make_config(game, humans), kNoMoves, kNoWeapons);
-    stressed.start(make_config(game, humans), kNoMoves, kNoWeapons);
+    plain.start(make_config(game, humans, duel), kNoMoves, kNoWeapons);
+    stressed.start(make_config(game, humans, duel), kNoMoves, kNoWeapons);
     const auto session = net::Session::stress(stressed, 8);
 
     unsigned rounds = 0, over = 0;
@@ -89,6 +90,24 @@ void test_full_match(const std::string& game, bool humans) {
     check(rounds == 1, "the round must end once");
 }
 
+// A duel's two fighters are the core's slots 0 and 2, and the product counts them 0 and 1.
+void test_duel_fighters(const std::string& game) {
+    sim::CoreBattle battle;
+    battle.start(make_config(game, true, true), kNoMoves, kNoWeapons);
+    check(battle.fighter_count() == 2, "a duel has two fighters");
+    check(battle.side(0) == 0 && battle.side(1) == 1, "one on each side");
+    check(battle.locked_target(0) == 1 && battle.locked_target(1) == 0, "aiming at each other");
+    const glm::vec3 blue = battle.fighter(0).position(), red = battle.fighter(1).position();
+    // Slot 2's own input moves fighter 1 alone.
+    sim::Inputs inputs{};
+    inputs[2].x = 1;
+    for (unsigned t = 0; t < 400; ++t) battle.advance(inputs);
+    check(battle.fighter(0).position().x == blue.x && battle.fighter(0).position().z == blue.z, "the idle fighter stays");
+    check(battle.fighter(1).position().x != red.x || battle.fighter(1).position().z != red.z, "the other one walks");
+    battle.start(make_config(game, true), kNoMoves, kNoWeapons);
+    check(battle.fighter_count() == 4 && battle.side(1) == 0 && battle.side(2) == 1, "and a team match after it has four");
+}
+
 // The detection itself: a replay that ends differently has to be caught.
 void test_desync_is_caught(const std::string& game) {
     sim::CoreBattle battle;
@@ -116,6 +135,8 @@ int main() {
     test_desync_is_caught(game);
     test_full_match(game, true);
     test_full_match(game, false);
+    test_full_match(game, true, true);
+    test_duel_fighters(game);
     if (failures) {
         std::printf("net_stress_test: %d failure(s)\n", failures);
         return 1;

@@ -45,6 +45,13 @@ void test_round_trips() {
     check(decoded.peers[1] == plan.peers[1] && decoded.names[1] == "second" && decoded.ready[1] && decoded.pingMs[1] == 80, "plan peers");
     check(decoded.publics[1] == plan.publics[1] && decoded.privates[1] == plan.privates[1] && decoded.clientIds[1] == 22 && decoded.links[1] == 1, "plan links");
 
+    check(!decoded.duel, "a team room reads as a duel");
+    net::MatchPlan duel = plan;
+    duel.duel = true;
+    check(net::decode_plan(net::encode_plan(duel, 1, 500), decoded, peer, echo) && decoded.duel, "the room's format");
+    duel.peerCount = 3;
+    check(!net::decode_plan(net::encode_plan(duel, 1, 500), decoded, peer, echo), "a duel of three was accepted");
+
     net::Hello hello;
     hello.gameData = 99;
     hello.started = true;
@@ -672,12 +679,40 @@ void test_over_sockets() {
     check(nobody.host_lost(), "silence went unnoticed");
 }
 
+// A duel's room is full with two, its joiner learns the format from the host, and both survive a match.
+void test_duel_room() {
+    net::UdpSocket hostSocket, aSocket, bSocket;
+    std::string error;
+    for (net::UdpSocket* socket : {&hostSocket, &aSocket, &bSocket}) check(socket->open(0, error), "open: " + error);
+    net::Address hostAddress;
+    net::parse_address("127.0.0.1:" + std::to_string(hostSocket.port()), hostAddress);
+    net::MatchPlan plan = sample_plan();
+    plan.duel = true;
+    auto host = net::Lobby::host(hostSocket, plan, 42);
+    host.set_choice({"host", true});
+    auto a = net::Lobby::join(aSocket, hostAddress, 42);
+    a.set_choice({"a", true});
+    settle({&host, &a}, [&] { return a.plan().peerCount == 2 && host.can_start(); });
+    check(host.can_start() && a.plan().duel, "two players fill a duel and agree on it");
+    auto b = net::Lobby::join(bSocket, hostAddress, 42);
+    settle({&host, &a, &b}, [&] { return b.refused() != net::Refusal::None; });
+    check(b.refused() == net::Refusal::RoomFull && host.plan().peerCount == 2, "a duel's room took a third player");
+    host.start();
+    settle({&host, &a}, [&] { return host.ready() && a.ready(); });
+    check(host.plan_for_match().duel && a.plan_for_match().duel, "both play a duel");
+    host.next_match(111, 222);
+    a.next_match(0, 0);
+    settle({&host, &a}, [&] { return a.plan().token == 111; });
+    check(a.plan().duel && a.plan().token == 111, "the room stays a duel for the next match");
+}
+
 }  // namespace
 
 int main() {
     test_round_trips();
     test_malformed();
     test_over_sockets();
+    test_duel_room();
     test_room_survives_a_match();
     test_keepalive_is_a_no_op_elsewhere();
     test_server_requests_are_paced();

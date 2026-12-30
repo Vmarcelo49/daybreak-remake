@@ -20,7 +20,7 @@ at runtime has not been verified.
 | Texture packs | Optional PNG packs are read from beside the executable. No pack is published yet. |
 | Linux, Windows | Build and package. Release CI builds both when `VERSION` changes; ordinary changes get a path-filtered native build/test check. |
 | Web | Builds, fights and finishes a match; the round's end is part of the match group since #88. A manual, bounded build-only check covers compilation and linking; no push-triggered web job ([`docs/BUILD-web.md`](docs/BUILD-web.md)). |
-| Multiplayer | Local, LAN and online for 2 to 4 players, with rollback and Linux and Windows together. In testing: first real-network playtest 2026-11-04. |
+| Multiplayer | Local, LAN and online for 2 to 4 players, in teams of two or as a duel of one against one, with rollback and Linux and Windows together. In testing: first real-network playtest 2026-11-04. |
 | macOS | Not attempted. |
 
 This is not an exhaustive bug list. The current direction is in

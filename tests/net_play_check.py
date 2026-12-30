@@ -37,16 +37,18 @@ def start_proxy():
     return process, f"127.0.0.1:{port}"
 
 
-def start_peers(netctl, game, folder, count, ticks, time_limit=None):
+def start_peers(netctl, game, folder, count, ticks, time_limit=None, duel=False):
     proxy, address = start_proxy()
     port = free_port()
     common = ["--game", game, "--ticks", str(ticks), "--proxy", address]
     peers = []
     logs = []
     for peer in range(count):
-        log = folder / f"{count}-{ticks}-{peer}.log"
+        log = folder / f"{count}-{ticks}-{duel}-{peer}.log"
         logs.append(log)
         role = ["--host", str(port), "--peers", str(count), "--seed", str(count * 11 + 3)] if peer == 0 else ["--join", f"127.0.0.1:{port}"]
+        if duel and peer == 0:
+            role.append("--duel")
         if time_limit:
             role += ["--time-limit", str(time_limit)]
         peers.append(subprocess.Popen([netctl, *role, *common, "--log", str(log)], stdout=subprocess.PIPE, text=True))
@@ -73,8 +75,8 @@ def compare(logs, name):
     return len(common)
 
 
-def full_match(netctl, game, folder, count):
-    proxy, peers, logs = start_peers(netctl, game, folder, count, TICKS, time_limit=TIME_LIMIT)
+def full_match(netctl, game, folder, count, duel=False):
+    proxy, peers, logs = start_peers(netctl, game, folder, count, TICKS, time_limit=TIME_LIMIT, duel=duel)
     try:
         results = []
         for peer in peers:
@@ -90,6 +92,8 @@ def full_match(netctl, game, folder, count):
     assert sum(r["rollbacks"] for r in results) > 0, f"{count} peers: the network never caused a rollback"
     assert len({r["round_over"] for r in results}) == 1, f"{count} peers: the round ended on different frames"
     assert results[0]["round_over"] > 0, f"{count} peers: the round never ended"
+    seats = "H-H-" if duel else {2: "HCHC", 4: "HHHH"}[count]
+    assert all(r["slots"] == seats for r in results), f"{count} peers: seats are not {seats}: {results}"
     print(f"{count} peers: {frames} frames equal, round over at {results[0]['round_over']}")
 
 
@@ -191,10 +195,10 @@ def main():
         else:
             print("room code: not run, no Go toolchain")
         dropped_peer(netctl, game, folder)
-        # The two roster sizes are independent (their own ports, proxy and logs), so they
-        # run together: same assertions, half the wall time.
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            for _ in pool.map(lambda count: full_match(netctl, game, folder, count), (2, 4)):
+        # The rosters are independent (their own ports, proxy and logs), so they
+        # run together.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            for _ in pool.map(lambda match: full_match(netctl, game, folder, *match), ((2,), (4,), (2, True))):
                 pass
     print("net_play_check: ok")
     return 0

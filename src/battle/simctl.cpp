@@ -20,6 +20,7 @@ namespace {
 const char kUsage[] =
     "usage: simctl --roster C:W[:human] x4 [options]\n"
     "  C is a character name or core index, W a weapon slot. Slots 0-1 and 2-3 are teams.\n"
+    "  \"none\" leaves slot 1 or 3 empty, so --roster rena:0:human none keiichi:0 none is a duel.\n"
     "  --game DIR     install holding daybreak00.dat (default: $GAME_DIR or a parent directory)\n"
     "  --stage N      stage index (default 1)\n"
     "  --ticks N      updates to run (default 3600)\n"
@@ -47,6 +48,11 @@ std::string find_game(const std::string& explicitDir) {
 }
 
 sim::Slot parse_slot(const std::string& text) {
+    if (text == "none") {
+        sim::Slot empty;
+        empty.present = false;
+        return empty;
+    }
     const auto first = text.find(':');
     if (first == std::string::npos) throw std::invalid_argument("roster entry needs C:W: " + text);
     const std::string name = text.substr(0, first);
@@ -251,6 +257,10 @@ int main(int argc, char** argv) try {
                 static_cast<unsigned long long>(battle.hash()), battle.scene_phase(), battle.match_finished() ? 1 : 0);
     for (unsigned i = 0; i < 4; ++i) {
         const sim::Slot& slot = config.slots[i];
+        if (!slot.present) {
+            std::printf("%snull", i ? "," : "");
+            continue;
+        }
         std::printf("%s{\"combo\":\"%s+%d\",\"cpu\":%d,\"minHp\":%d,\"states\":[", i ? "," : "",
                     sim::character_name(slot.character).c_str(), slot.weapon, slot.cpu ? 1 : 0, minHp[i]);
         bool first = true;

@@ -57,6 +57,7 @@ bool beginOnlineHost(FrontendState& state, int port, bool announce, std::string&
     if (!context->socket.open(static_cast<std::uint16_t>(port), error)) return false;
     net::MatchPlan plan;
     onlineMatchNumbers(plan.token, plan.seed);
+    plan.duel = state.onlineDuel;
     context->lobby = std::make_unique<net::Lobby>(net::Lobby::host(context->socket, plan, installHash(), announce ? settingsServer() : net::Address{}));
     state.online = std::move(context);
     return true;
@@ -122,6 +123,7 @@ public:
         else if (in.down) row_ = (row_ + 1) % kRows;
         if ((Row)row_ == Row::Delay && (in.left || in.right))
             settings.netInputDelay = std::clamp(settings.netInputDelay + (in.right ? 1 : -1), 0, 8);
+        if ((Row)row_ == Row::Host && (in.left || in.right)) state_.onlineDuel = !state_.onlineDuel;
         if (!in.confirm) return ScreenId::NetplayMenu;
 
         std::string failure;
@@ -157,6 +159,7 @@ public:
             label(batch, say(names[i]), 134, y, 20.f, selected ? kWhite : kPale);
             if (values[i]) drawText(batch, *values[i], y, selected);
             else if ((Row)i == Row::Delay) choice(batch, delay, y, selected);
+            else if ((Row)i == Row::Host) choice(batch, matchFormatName(state_.onlineDuel), y, selected);
         }
         if (!state_.onlineMessage.empty()) centred(batch, state_.onlineMessage.c_str(), 400, 508, 18.f, kGold);
         help(batch, edit_.active() ? say({"入力してください。Enterで決定、Escで取消、Backspaceで削除", "Type it. Enter confirms, Esc cancels, Backspace deletes. On a pad, up and down."})
@@ -326,7 +329,9 @@ public:
                                                    : say({"サーバーから応答がありません。住所で入ることはできます", "The server did not answer. Others can still join by address."}),
                     400, 460, 18.f, kPale);
         }
-        for (int peer = 0; peer < 4; ++peer) {
+        // The host chose the format, so a joiner reads it here first.
+        label(batch, matchFormatName(plan.duel), 600, 56.f, 20.f, kPale);
+        for (int peer = 0; peer < plan.capacity(); ++peer) {
             const float y = 124.f + 46.f * (float)peer;
             if (peer >= plan.peerCount) {
                 label(batch, say({"空き", "EMPTY"}), 134, y, 20.f, kTrack);
@@ -391,6 +396,7 @@ private:
         online.inMatch = true;
         online.handedOff = false;
         state_.onlineHumans = online.matchPlan.peerCount;
+        state_.duel = online.matchPlan.duel;
         state_.randomState = online.matchPlan.seed;
         state_.timeLimit = 0;
         state_.health = state_.gauge = state_.blueBalloon = state_.redBalloon = 100;

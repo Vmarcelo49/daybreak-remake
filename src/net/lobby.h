@@ -13,7 +13,7 @@
 namespace net {
 
 // The packet formats. Bump when a lobby or game packet changes shape.
-constexpr std::uint8_t kProtocolVersion = 6;
+constexpr std::uint8_t kProtocolVersion = 7;  // 7: the plan says whether the room is a duel
 // What the battle computes from the same inputs. Bump with EVERY change that can alter a
 // simulated tick: the core, its patches, det_math, the tick rate, the rules the wrapper feeds
 // it. A change that moves a SIM fingerprint (AGENTS.md) moves this. Two builds that simulate
@@ -54,8 +54,8 @@ struct PlanSlot {
 };
 
 // What the room agrees on, and what every peer then fills in for itself. The lobby sends only who
-// is here. The stage, rules and slots come from the selection screen, which every peer runs with the
-// same inputs, so they need no packet.
+// is here and the host's format. The stage, rules and slots come from the selection screen, which every
+// peer runs with the same inputs, so they need no packet.
 struct MatchPlan {
     std::uint32_t token = 0;  // proves a packet belongs to this match
     std::uint32_t seed = 1;
@@ -63,7 +63,9 @@ struct MatchPlan {
     unsigned timeLimitSeconds = 0;
     std::array<int, 4> rules{{100, 100, 100, 100}};
     std::array<PlanSlot, 4> slots{};
+    bool duel = false;  // one fighter a side, on slots 0 and 2, so two players fill the room
     std::uint8_t peerCount = 1;
+    std::uint8_t capacity() const { return duel ? 2 : 4; }
     std::array<Address, 4> peers{};  // as the host reaches them; peer 0 is the host, as each joiner did
     std::array<Address, 4> publics{}, privates{};  // where else a peer may be reached
     std::array<std::uint32_t, 4> clientIds{};

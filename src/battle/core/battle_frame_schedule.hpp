@@ -13,8 +13,10 @@ struct BattleFrameSchedule {
   return mask;
  }
 };
-inline BattleFrameSchedule make_battle_frame_schedule(const std::array<unsigned,4>& timer828){
+// PORT: an absent slot is never scheduled, as if another actor's time stop always held it.
+inline BattleFrameSchedule make_battle_frame_schedule(const std::array<unsigned,4>& timer828,unsigned absent_mask=0){
  BattleFrameSchedule out;
+ out.actor_mask=out.reload_mask=out.owner_motion_mask=15u&~absent_mask;
  for(unsigned i=0;i<4;++i)if(timer828[i]!=0)out.selected_slot=int(i);
  if(out.selected_slot>=0){out.actor_mask=out.reload_mask=1u<<unsigned(out.selected_slot);out.owner_motion_mask=0;}
  return out;

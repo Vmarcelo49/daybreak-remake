@@ -98,7 +98,7 @@ void driveSyntheticLocalPads(App& app) {
                 app.selectSeen = false;
             }
             pad = fnd::input::syntheticMenuPadState(
-                controller, app.selectSeen ? app.logicTicks - app.selectEnterTick : 0);
+                controller, app.selectSeen ? app.logicTicks - app.selectEnterTick : 0, app.frontend.duel);
             // The pattern is the selection PANEL screen's instrument: its directions walk that
             // screen's panels and its confirms accept the OK cell that opens the stage page.
             // The stage page is that screen's sub-page (`FrontendState::stagePage`), and there
@@ -1017,7 +1017,9 @@ static bool debugKeysLive(const App& app) {
 }
 
 static void printDebugReport(const App& app) {
-    for (unsigned i = 0; i < 4; ++i) std::printf("[debug] %s\n", app.coreBattle.debug_report(i).c_str());
+    for (unsigned slot = 0; slot < 4; ++slot)
+        if (!app.frontendMatch || app.frontend.panelOpen(static_cast<int>(slot)))
+            std::printf("[debug] %s\n", app.coreBattle.debug_report(slot).c_str());
 }
 
 // F6, F7 and F8, read while frozen too. True when this tick must not run.

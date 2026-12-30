@@ -10,7 +10,7 @@ struct BattleTargetSelection {
 // Caller clears transient changed flags only after ALL actors have selected targets.
 inline void advance_battle_target_acquired(BattleWorld& world,unsigned slot,BattleTargetSelection& state,unsigned acquired_held,const std::array<BattleTargetAvailability,4>& availability={}){
  auto& r=world.actors.at(slot).relationships;state.sound=-1;state.held=acquired_held;
- if(state.held==30&&state.cooldown==0&&!r.allies.empty()){
+ if(state.held==30&&state.cooldown==0&&!r.allies.empty()&&!world.absent(r.allies[0])){
   state.ally_index=0;state.cooldown=15;r.target=r.secondary_target=r.allies[0];state.joint_ticks=0;state.sound=13;
  }
  const bool enemy_changed=!r.opponents.empty()&&state.ally_index<0&&availability.at(r.opponents.at(r.target_index)).changed;
