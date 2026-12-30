@@ -367,7 +367,10 @@ static SDL_AppResult appIterate(App* app) {
         app->deltaSum += delta;
         if (delta < app->deltaMin) app->deltaMin = delta;
         if (delta > app->deltaMax) app->deltaMax = delta;
+        app->frameSpread.add(delta);
     }
+    // What moves the world; the raw delta is for the measurements only.
+    const double step = app->frames > 0 ? app->pacer.smooth(delta) : delta;
     ++app->frames;
 
     // Issue #4: keep the delivery client's transfers moving during normal frames. It never
@@ -408,7 +411,7 @@ static SDL_AppResult appIterate(App* app) {
         // a capture after N frames of --dt is the pose at N * dt seconds.
         if (app->opts.anim >= 0 && app->frames > 1) advanceAnimation(*app, (double)app->opts.dt);
     } else if (!app->controllers.empty() && !app->matchMode && !app->frontendMatch) {
-        advanceAnimation(*app, delta);
+        advanceAnimation(*app, step);
     }
 
     if (app->versusMode) tickVersus(*app, app->frames);
@@ -438,7 +441,7 @@ static SDL_AppResult appIterate(App* app) {
     }
     // The animation browser owns its own clock rather than the match's fixed step, so the
     // clip advances at wall-clock rate and reads as a smooth player.
-    if (app->opts.animPlayer) animPlayerTick(*app, delta);
+    if (app->opts.animPlayer) animPlayerTick(*app, step);
 
     // While paused the clock is not advanced at all, so paused wall time cannot become
     // catch-up ticks when the pause ends; the paused ticks still run so the device queues
@@ -453,7 +456,7 @@ static SDL_AppResult appIterate(App* app) {
 #endif
     const int ticks = capturing ? 1
                     : (app->battlePaused ? 1
-                                         : app->logicClock.advance(app->frames > 1 ? delta : 0.0));
+                                         : app->logicClock.advance(app->frames > 1 ? step : 0.0));
     app->matchAlpha = matchAlphaFor(*app, capturing);
     for (int tick = 0; tick < ticks; ++tick) {
         ++app->logicTicks;
@@ -638,7 +641,7 @@ static SDL_AppResult appIterate(App* app) {
         // The title's live backdrop (issue #98): an experiment behind a setting, so this is
         // the only menu scene that can have a 3D pass under it. The call also advances the
         // sweep and tells the screen whether to leave its painted background out.
-        const bool backdropLive = titleBackdropThisFrame(*app, capturing, delta);
+        const bool backdropLive = titleBackdropThisFrame(*app, capturing, step);
 
         if (capturing) {
             if (app->frames >= (uint64_t)app->opts.frames) {
@@ -712,7 +715,7 @@ static SDL_AppResult appIterate(App* app) {
             }
             // Captures step the spring with the fixed --dt, not wall time: the
             // eye must be as deterministic as the pose or captures would drift.
-            const double stepDt = capturing ? (double)app->opts.dt : delta;
+            const double stepDt = capturing ? (double)app->opts.dt : step;
             // Clamp the desired eye against the stage's camera collision mesh before
             // smoothing, exactly as the reference composes it (arena_camera.cpp:106-131):
             // one query, the 20-unit margin inside arenaClampEye, no second refine pass.
@@ -1015,7 +1018,7 @@ static SDL_AppResult appIterate(App* app) {
         }
         if (!gpu::endFrame(app->ctx, app->sc, frame)) return SDL_APP_FAILURE;
     } else {
-        app->spin += (float)delta * 1.2f;
+        app->spin += (float)step * 1.2f;
         const Mat4 transform = rotationZ(app->spin, 1.0f);
         wgpuQueueWriteBuffer(app->ctx.queue, app->uniformBuffer, 0, transform.m, sizeof(transform.m));
 

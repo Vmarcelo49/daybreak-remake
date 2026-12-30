@@ -1122,6 +1122,9 @@ if(NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
     add_executable(fixed_step_test tests/fixed_step_test.cpp)
     target_link_libraries(fixed_step_test PRIVATE gameplay)
     add_test(NAME fixed_step_test COMMAND fixed_step_test)
+    add_executable(frame_pacer_test tests/frame_pacer_test.cpp)
+    target_link_libraries(frame_pacer_test PRIVATE gameplay)
+    add_test(NAME frame_pacer_test COMMAND frame_pacer_test)
     # Issue #13's participant roster and the screen geometry it drives: the 1v1/2v1/2v2
     # derivations, the four recovered VS slots, the result report's rows and the victory
     # layer's transition. Device-free (header-only tables plus the timeline).
@@ -1331,7 +1334,7 @@ set(DAYBREAK_AREA_HUD
 set(DAYBREAK_AREA_BATTLE
     sim_core_test sim_oracle_test sim_pose_test sim_fuzz_regression weapon_definition_test
     match_economy_test effect_catalog_test animation_pose_test combat_audio_test
-    battle_pause_test fixed_step_test arena_camera_test raycast_analytic
+    battle_pause_test fixed_step_test frame_pacer_test arena_camera_test raycast_analytic
     rollback_stress_test rollback_presentation_test rollback_pixels_check net_stress_test
     sim_frontend_flow math_accuracy_test
 )

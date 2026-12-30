@@ -70,6 +70,13 @@ void report(App& app) {
         std::printf("delta avg   : %.3f ms (%.1f fps)\n", avg * 1000.0, avg > 0 ? 1.0 / avg : 0.0);
         std::printf("delta min   : %.3f ms\n", app.deltaMin * 1000.0);
         std::printf("delta max   : %.3f ms\n", app.deltaMax * 1000.0);
+        std::printf("delta spread: 5%% under %.1f ms, half under %.1f ms, 95%% under %.1f ms\n",
+                    app.frameSpread.percentile(0.05) + 0.5, app.frameSpread.percentile(0.5) + 0.5,
+                    app.frameSpread.percentile(0.95) + 0.5);
+        // The refresh rate caps the frame rate, and a fullscreen resolution can carry a lower one.
+        const SDL_DisplayMode* mode =
+            app.window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(app.window)) : nullptr;
+        if (mode) std::printf("display     : %dx%d, %.2f Hz\n", mode->w, mode->h, (double)mode->refresh_rate);
     } else {
         // The first delta is deliberately excluded (it contains setup time), so a
         // one-frame run — which is what a capture is — has no delta to report.

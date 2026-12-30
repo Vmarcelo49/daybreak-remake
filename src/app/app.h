@@ -468,6 +468,8 @@ struct App {
     uint64_t frames = 0;
     uint64_t logicTicks = 0;
     gameplay::FixedStep logicClock;
+    FramePacer pacer;
+    FrameSpread frameSpread;
     fnd::input::TickInput pendingInput[4];
     fnd::input::PlayerState tickInput[4], scriptInput;
     game::FighterPose previousFighter[4];
