@@ -159,18 +159,11 @@ hosted jobs — are the authority for the playable release claim.** The Web matr
 `gate` job drove went with the old workflows: build it with `./build.sh web` when that
 target is actually being touched.
 
-A separate per-change signal, `.github/workflows/native-check.yml`, runs on a
-`pull_request` targeting `main` (plus a manual trigger), path-filtered to build/test inputs
-including `assets/**`, `tools/**`, `webdelivery/**` and `package/**`; direct `main` pushes
-and `VERSION` are deliberate exclusions to avoid duplicate hosted runs. It builds Linux
-without release flags and runs an explicit data-free test selection through
-`scripts/native_check.py`, which fails on zero matches, missing tests, skips and failures.
-It packages nothing, uploads nothing, needs no game data and proves no gameplay; a green
-run says only that the native build compiled and those tests executed and passed. It does
-not replace this checklist, §2b's install-backed gates or the version-triggered jobs. Its
-**local** measurement (83 s of build+test time on this machine, not hosted job time),
-hard 25-minute job cap and the runner-billing prerequisite are in `DEVELOPMENT.md`
-§"Continuous integration"; no hosted run was dispatched.
+`.github/workflows/native-check.yml` is manual only: hosted CI runs for new versions, so pushes and
+pull requests start nothing. It builds Linux without release flags and runs an explicit data-free
+test selection through `scripts/native_check.py`, which fails on zero matches, missing tests, skips
+and failures. It packages nothing, needs no game data and proves no gameplay, and it does not replace
+this checklist, §2b's install-backed gates or the version-triggered jobs.
 
 ## 2b. Automated gates (run these before claiming the section below)
 

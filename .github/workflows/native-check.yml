@@ -1,45 +1,22 @@
-# Cheap, data-free native feedback for ordinary code changes (issue #127).
-# This is NOT a release gate: no packaging, no artifacts, no game data, no
-# install-backed tests and no original-runtime or gameplay claim. A green run
-# means the native tree compiled and an explicit set of data-free tests ran.
-# build.yml and determinism.yml stay untouched; they are the version-triggered
-# release checks. The install-backed local checklist is the playable authority.
+# Cheap, data-free native build and test, run by hand (issue #127): `gh workflow run native-check.yml`.
+# Hosted CI is for new versions only, and a VERSION change already builds and tests through
+# build.yml, so nothing triggers this one. It is NOT a release gate: no packaging, no artifacts, no
+# game data, no install-backed tests and no original-runtime or gameplay claim. A green run means the
+# native tree compiled and an explicit set of data-free tests ran.
 #
-# Budget: one ubuntu-24.04 job per PR targeting main, with concurrency cancelling
-# superseded runs on the same ref. Direct pushes to main are deliberately NOT
-# auto-triggered (they would duplicate the PR run on every merge); use the manual
-# trigger below if one needs checking. third_party and the pinned SDL3 build are
-# cached exactly as in build.yml. Availability still depends on the account's
-# runner billing status — see DEVELOPMENT.md "Continuous integration".
+# One ubuntu-24.04 job with a hard cap, concurrency cancelling superseded runs on the same ref.
+# third_party and the pinned SDL3 build are cached exactly as in build.yml. Availability still
+# depends on the account's runner billing status — see DEVELOPMENT.md "Continuous integration".
 name: Native check
 
 on:
-  pull_request:
-    branches: [main]
-    # Build/test inputs, including the non-src inputs the build reads: CMake's
-    # caption_fonts/install rules read assets/** and package/**, tools/ has a
-    # built target, and web_delivery_test imports webdelivery/**. VERSION is
-    # deliberately excluded: a version bump already runs the release workflows.
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'cmake/**'
-      - 'CMakeLists.txt'
-      - 'build.sh'
-      - 'scripts/fetch_deps.sh'
-      - 'scripts/native_check.py'
-      - 'assets/**'
-      - 'tools/**'
-      - 'webdelivery/**'
-      - 'package/**'
-      - '.github/workflows/native-check.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-check-${{ github.event.pull_request.number || github.ref }}
+  group: native-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

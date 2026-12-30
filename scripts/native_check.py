@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""native_check.py — data-free native test guard for ordinary changes (issue #127).
+"""native_check.py — data-free native test guard for the manual Native check workflow (issue #127).
 
 Why this exists: CTest exits 0 both when a filter matches zero tests and when a
 selected test SKIPs (exit 77, "no game data / no GPU"). Either would leave a cheap

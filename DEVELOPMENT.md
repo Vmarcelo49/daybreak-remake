@@ -18,7 +18,7 @@ at runtime has not been verified.
 | Story mode | Implemented: dialogue, ladder, retry, game over, endings and staff roll. |
 | Language | Menus and HUD in English or Japanese. Story dialogue is still Japanese. |
 | Texture packs | Optional PNG packs are read from beside the executable. No pack is published yet. |
-| Linux, Windows | Build and package. Release CI builds both when `VERSION` changes; ordinary changes get a path-filtered native build/test check. |
+| Linux, Windows | Build and package. Release CI builds both when `VERSION` changes; ordinary changes are checked locally. |
 | Web | Builds, fights and finishes a match; the round's end is part of the match group since #88. A manual, bounded build-only check covers compilation and linking; no push-triggered web job ([`docs/BUILD-web.md`](docs/BUILD-web.md)). |
 | Multiplayer | Local, LAN and online for 2 to 4 players, in teams of two or as a duel of one against one, with rollback and Linux and Windows together. In testing: first real-network playtest 2026-11-04. |
 | macOS | Not attempted. |
@@ -169,17 +169,9 @@ These version-triggered jobs are build, package and data-free-test checks; they 
 ([`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md), §2b and §3), which a runner
 without game data cannot perform.
 
-A third workflow covers **ordinary changes**:
-[`.github/workflows/native-check.yml`](.github/workflows/native-check.yml) runs on a
-`pull_request` targeting `main` (plus a manual trigger), path-filtered to build/test
-inputs: `src/**`, `tests/**`, `cmake/**`, `CMakeLists.txt`, `build.sh`,
-`scripts/fetch_deps.sh`, `scripts/native_check.py`, `assets/**`, `tools/**`,
-`webdelivery/**`, `package/**` and the workflow itself. The four non-src patterns
-are real inputs: CMake's caption-font and install rules read `assets/**` and `package/**`,
-`tools/` has a built target, and `web_delivery_test` imports `webdelivery/**`.
-`VERSION` is a deliberate exclusion — a bump already triggers both release
-workflows. Direct pushes to `main` are also deliberately not auto-triggered: that
-would duplicate the PR run on every merge; use the manual trigger when needed.
+A third workflow, [`.github/workflows/native-check.yml`](.github/workflows/native-check.yml), is
+**manual only** (`gh workflow run native-check.yml`): hosted CI runs for new versions, so pushes and
+pull requests start nothing. Ordinary changes are checked locally.
 It builds Linux once with no release flags, then runs an explicit set of data-free
 tests through [`scripts/native_check.py`](scripts/native_check.py). The wrapper
 refuses a filter that matches zero tests, a missing/renamed test, any skip (exit 77)
