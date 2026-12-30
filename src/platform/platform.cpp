@@ -1,6 +1,7 @@
 #include "platform/platform.h"
 
 #include <chrono>
+#include <cstdlib>
 
 namespace plat {
 
@@ -19,7 +20,9 @@ bool init(std::string& error) {
 void shutdown() { SDL_Quit(); }
 
 SDL_Window* createWindow(const char* title, int w, int h, std::string& error) {
-    SDL_Window* window = SDL_CreateWindow(title, w, h, SDL_WINDOW_RESIZABLE);
+    // ctest sets this: the tests that need the real window loop must not put a window on the desktop.
+    const SDL_WindowFlags hidden = std::getenv("DAYBREAK_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0;
+    SDL_Window* window = SDL_CreateWindow(title, w, h, SDL_WINDOW_RESIZABLE | hidden);
     if (!window)
         error = std::string("could not open a game window (") + SDL_GetError() +
                 "). Start the game from a desktop session with a working Wayland or X11 "

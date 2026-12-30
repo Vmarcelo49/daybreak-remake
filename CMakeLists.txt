@@ -1247,11 +1247,12 @@ if(NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 # Host backend tests may open audio without passing through daybreak's
-# output policy. Keep those tests, and their child processes, off real speakers.
+# output policy. Keep those tests, and their child processes, off real speakers, and their
+# windows off the desktop.
 get_property(host_tests DIRECTORY PROPERTY TESTS)
 if(host_tests)
     set_property(TEST ${host_tests} APPEND PROPERTY ENVIRONMENT
-        "SDL_AUDIO_DRIVER=dummy" "DAYBREAK_NO_UPDATE_CHECK=1")
+        "SDL_AUDIO_DRIVER=dummy" "DAYBREAK_NO_UPDATE_CHECK=1" "DAYBREAK_HIDDEN_WINDOW=1")
 endif()
 
 if(EMSCRIPTEN)

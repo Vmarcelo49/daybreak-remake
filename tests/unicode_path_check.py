@@ -33,7 +33,8 @@ def main():
             folder.mkdir()
             for item in install.iterdir():
                 (folder / item.name).symlink_to(item)
-            env = dict(os.environ, WINEDEBUG="-all,err+vulkan", XDG_CONFIG_HOME=root)
+            # winedbg off: each of those crashes would otherwise raise a dialog on the desktop.
+            env = dict(os.environ, WINEDEBUG="-all,err+vulkan", WINEDLLOVERRIDES="winedbg.exe=d", XDG_CONFIG_HOME=root)
             for _ in range(ATTEMPTS):
                 result = subprocess.run(["wine", str(exe), "--headless", "--no-audio", "--screen=battle", "--frames=30", "--size=320x180",
                                          f"--install={folder}", "--out=out.ppm"], cwd=root, env=env, capture_output=True, timeout=120)
