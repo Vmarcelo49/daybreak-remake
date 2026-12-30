@@ -143,6 +143,116 @@ int main() {
     frameMenu.updateFrame(simultaneous);
     check(frameState.slots[0].character==-1 && frameMenu.phase(2)==ui::SelectPhase::Weapon,"cancel does not swallow another controller confirm");
 
+    // Issue 2: a controller's first PLAYER panel stays PLAYER when it picks a second one.
+    // FUN_00409340 keeps the panel each controller owns in +0x3ca0[controller]: Hypermode ->
+    // Controller defaults a new panel to COM when that slot is already taken (case 4) and the
+    // PLAYER/COM toggle only runs while it is free (case 1). No path demotes an earlier PLAYER
+    // panel to COM; the old port loop that rewrote every slot with controller == c to 4 did.
+    {
+        ui::ScreenInput left;
+        left.left = true; left.leftHeld = true;
+        // Team -> Character -> Weapon -> Hypermode -> Controller -> Ready on the panel under the
+        // controller's cursor, without moving the roster cursor.
+        auto configure = [&](ui::SelectMenu& m, int c) {
+            for (int i = 0; i < 5; ++i) m.update(confirm, c);
+        };
+        auto release = [&](ui::SelectMenu& m) { for (int i = 0; i < 16; ++i) m.tick(); };
+        ui::FrontendState owned;
+        ui::SelectMenu ownedMenu(owned);
+        configure(ownedMenu, 0);
+        check(owned.slots[0].controller == 0 && owned.slots[0].ready,
+              "the first PLAYER panel is committed to controller 0");
+        release(ownedMenu);
+        check(ownedMenu.phase(0) == ui::SelectPhase::Team,
+              "the Ready cooldown releases controller 0 to Team");
+        ownedMenu.update(right, 0);   // team cell 0 -> cell 3 = panel 2
+        check(ownedMenu.panel(0) == 2, "the team cursor moves to panel 2");
+        for (int i = 0; i < 4; ++i) ownedMenu.update(confirm, 0);   // to Controller
+        check(ownedMenu.phase(0) == ui::SelectPhase::Controller,
+              "the second panel reaches the controller choice");
+        check(owned.slots[2].controller == 4,
+              "a controller that already owns a PLAYER panel defaults the next panel to COM");
+        // Toggling is disabled while +0x3ca0[controller] >= 0 (case 1): the choice stays COM.
+        ownedMenu.update(up, 0);
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 4,
+              "PLAYER cannot be chosen while the controller owns another panel");
+        ownedMenu.update(confirm, 0);   // Controller -> Ready
+        check(owned.slots[0].controller == 0,
+              "the first PLAYER panel is not demoted to COM by the second panel");
+        check(owned.slots[2].controller == 4, "the second panel is committed as COM");
+        check(owned.slots[0].ready && owned.slots[2].ready, "both panels are ready");
+
+        // Team cancel on the first panel clears it and frees +0x3ca0[controller], so the second
+        // panel can become PLAYER once it is cleared and configured again.
+        release(ownedMenu);
+        ownedMenu.update(left, 0);   // cell 3 -> cell 0 = panel 0
+        check(ownedMenu.panel(0) == 0, "the team cursor moves back to panel 0");
+        ownedMenu.update(cancel, 0);
+        check(owned.slots[0].character == -1, "canceling the first panel clears it");
+        ownedMenu.update(right, 0);
+        ownedMenu.update(cancel, 0);
+        check(owned.slots[2].character == -1, "canceling the COM panel clears it");
+        for (int i = 0; i < 4; ++i) ownedMenu.update(confirm, 0);   // to Controller
+        check(ownedMenu.phase(0) == ui::SelectPhase::Controller,
+              "the second panel reaches the controller choice again");
+        check(owned.slots[2].controller == 0,
+              "clearing the first panel frees controller 0 to make the second PLAYER");
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 4, "the freed controller can toggle to COM");
+        ownedMenu.update(up, 0);
+        check(owned.slots[2].controller == 0, "and back to PLAYER");
+        ownedMenu.update(confirm, 0);
+        check(owned.slots[2].controller == 0 && owned.slots[2].ready,
+              "the second panel is committed as PLAYER once the first was cleared");
+
+        // Canceling a second panel back through Controller -> Hypermode -> Weapon -> Character
+        // clears only that panel; the first panel's ownership stands.
+        ui::FrontendState cancelState;
+        ui::SelectMenu cancelMenu(cancelState);
+        configure(cancelMenu, 0);
+        release(cancelMenu);
+        cancelMenu.update(right, 0);
+        for (int i = 0; i < 4; ++i) cancelMenu.update(confirm, 0);
+        check(cancelMenu.phase(0) == ui::SelectPhase::Controller &&
+              cancelState.slots[2].controller == 4,
+              "the second panel opens on COM while the first is owned");
+        cancelMenu.update(cancel, 0);   // Controller -> Hypermode
+        check(cancelMenu.phase(0) == ui::SelectPhase::Hypermode,
+              "canceling the controller choice returns to Hypermode");
+        cancelMenu.update(cancel, 0);   // Hypermode -> Weapon
+        cancelMenu.update(cancel, 0);   // Weapon -> Character
+        cancelMenu.update(cancel, 0);   // Character -> Team, clearing the panel
+        check(cancelMenu.phase(0) == ui::SelectPhase::Team &&
+              cancelState.slots[2].character == -1,
+              "canceling back to Team clears the second panel");
+        check(cancelState.slots[0].controller == 0 && cancelState.slots[0].ready,
+              "the first PLAYER panel and its ownership survive the second panel's cancel");
+        for (int i = 0; i < 4; ++i) cancelMenu.update(confirm, 0);
+        check(cancelState.slots[2].controller == 4,
+              "the second panel still defaults to COM while the first panel is owned");
+
+        // A second controller's PLAYER panel is independent of controller 0's ownership.
+        ui::FrontendState two;
+        ui::SelectMenu twoMenu(two);
+        configure(twoMenu, 0);   // panel 0
+        configure(twoMenu, 1);   // panel 1 (controller 1 starts on its own panel)
+        check(two.slots[0].controller == 0 && two.slots[1].controller == 1,
+              "two controllers can each own their own PLAYER panel");
+        check(two.slots[0].ready && two.slots[1].ready, "both controllers' panels are ready");
+        release(twoMenu);
+        twoMenu.update(right, 1);   // controller 1: cell 1 -> cell 4 = panel 3
+        check(twoMenu.panel(1) == 3, "controller 1's team cursor moves to panel 3");
+        for (int i = 0; i < 4; ++i) twoMenu.update(confirm, 1);
+        check(twoMenu.phase(1) == ui::SelectPhase::Controller &&
+              two.slots[3].controller == 4,
+              "controller 1's second panel defaults to COM");
+        twoMenu.update(confirm, 1);
+        check(two.slots[0].controller == 0 && two.slots[1].controller == 1 &&
+              two.slots[3].controller == 4,
+              "each controller keeps its own PLAYER panel and COM second panel");
+    }
+
     // The screen may receive multiple final confirms in one local-player tick. Each path is
     // queued in controller order so SelectScreen::takeVoice can drain them without overwrite.
     ui::FrontendState voiceFrameState;
@@ -199,6 +309,145 @@ int main() {
     check(localVoiceQueue.take()=="data/voice/entry/satoko" &&
           localVoiceQueue.take()=="data/voice/entry/rika" && localVoiceQueue.take().empty(),
           "the local voice queue drains every cue once without replacing a prior event");
+
+    // FUN_00409340:178-264 chooses the entry voice bank from the committed panel's character
+    // (+0x3d08) and weapon (+0x3d18): Rika (4) and Rena (0) on weapon slot 2 use the B bank.
+    auto entryVoiceFor = [&](int character, int weapon, int controller) {
+        ui::FrontendState entryState;
+        entryState.slots[0].character = character;
+        entryState.slots[0].weapon = weapon;
+        entryState.slots[0].controller = controller;
+        ui::SelectMenu entryMenu(entryState);
+        std::array<ui::SelectTransition,4> entryTransitions{};
+        entryTransitions[0] =
+            ui::SelectTransition{ui::SelectPhase::Controller, ui::SelectPhase::Ready};
+        ui::ScreenInput entryInput;
+        entryInput.confirm = true;
+        const auto voices =
+            ui::selectEntryVoices(entryState, entryMenu, entryInput, entryTransitions);
+        return voices.size() == 1 ? voices[0] : std::string();
+    };
+    for (int controller : {0, 4}) {
+        check(entryVoiceFor(4, 2, controller)=="data/voice/entry/rikaB",
+              "Rika on weapon index 2 plays the B entry bank");
+        check(entryVoiceFor(0, 2, controller)=="data/voice/entry/renaB",
+              "Rena on weapon index 2 plays the B entry bank");
+        for (int weapon : {0, 1}) {
+            check(entryVoiceFor(4, weapon, controller)=="data/voice/entry/rika",
+                  "Rika's first two weapons keep the plain entry bank");
+            check(entryVoiceFor(0, weapon, controller)=="data/voice/entry/rena",
+                  "Rena's first two weapons keep the plain entry bank");
+        }
+        check(entryVoiceFor(3, 2, controller)=="data/voice/entry/satoko",
+              "a non-Rika/Rena character on weapon index 2 keeps the plain entry bank");
+        check(entryVoiceFor(11, 2, controller)=="data/voice/entry/chie",
+              "Chie on weapon index 2 keeps the plain bank despite the shipped chieB asset");
+    }
+    // The same rule on the real menu path: weapon index 2 is reached by wrapping up from
+    // weapon 0, and the final Controller -> Ready confirm must emit the B bank.
+    {
+        ui::FrontendState humanState;
+        ui::SelectMenu humanMenu(humanState);
+        ui::SelectTransition humanTransition;
+        humanMenu.update(confirm, 0, &humanTransition); // Team -> Character
+        humanMenu.update(confirm, 0, &humanTransition); // Character -> Weapon
+        humanMenu.update(up, 0, &humanTransition);      // weapon 0 -> 2
+        check(humanState.slots[0].character==0 && humanState.slots[0].weapon==2,
+              "Rena's third weapon is weapon index 2 on the menu path");
+        humanMenu.update(confirm, 0, &humanTransition); // Weapon -> Hypermode
+        humanMenu.update(confirm, 0, &humanTransition); // Hypermode -> Controller
+        humanMenu.update(confirm, 0, &humanTransition); // Controller -> Ready
+        std::array<ui::SelectTransition,4> humanTransitions{};
+        humanTransitions[0] = humanTransition;
+        const auto humanVoices =
+            ui::selectEntryVoices(humanState, humanMenu, confirm, humanTransitions);
+        check(humanState.slots[0].controller==0 && humanState.slots[0].ready,
+              "Rena's human panel locks the controller choice");
+        check(humanVoices.size()==1 && humanVoices[0]=="data/voice/entry/renaB",
+              "Rena on weapon index 2 plays the B entry bank for a human panel");
+    }
+    {
+        ui::FrontendState comState;
+        ui::SelectMenu comMenu(comState);
+        ui::SelectTransition comTransition;
+        ui::ScreenInput move;
+        move.right = move.rightHeld = true;
+        move.up = move.upHeld = true;
+        comMenu.update(confirm, 0, &comTransition); // Team -> Character
+        for (int i=0;i<12;++i)
+            comMenu.update(move, 0, &comTransition); // Rena's cell -> Rika's cell
+        check(comState.slots[0].character==4,
+              "the held diagonal reaches Rika's cell");
+        comMenu.update(confirm, 0, &comTransition); // Character -> Weapon
+        comMenu.update(up, 0, &comTransition);      // weapon 0 -> 2
+        check(comState.slots[0].weapon==2,
+              "Rika's third weapon is weapon index 2 on the menu path");
+        comMenu.update(confirm, 0, &comTransition); // Weapon -> Hypermode
+        comMenu.update(confirm, 0, &comTransition); // Hypermode -> Controller
+        comMenu.update(up, 0, &comTransition);      // choose COM
+        check(comState.slots[0].controller==4,
+              "the panel chooses COM before its final confirm");
+        comMenu.update(confirm, 0, &comTransition); // Controller -> Ready
+        std::array<ui::SelectTransition,4> comTransitions{};
+        comTransitions[0] = comTransition;
+        const auto comVoices =
+            ui::selectEntryVoices(comState, comMenu, confirm, comTransitions);
+        check(comState.slots[0].controller==4 && comState.slots[0].ready,
+              "Rika's COM panel locks the COM choice");
+        check(comVoices.size()==1 && comVoices[0]=="data/voice/entry/rikaB",
+              "Rika on weapon index 2 plays the B entry bank for a COM panel");
+    }
+    // Two local confirms on one frame keep each panel's own bank: Rika (COM) and Rena (human)
+    // on weapon index 2 emit rikaB then renaB in controller order.
+    {
+        ui::FrontendState pairState;
+        ui::SelectMenu pairMenu(pairState);
+        ui::ScreenInput pair;
+        pair.separatePlayers = true;
+        std::array<ui::SelectTransition,4> pairTransitions{};
+        pair.players[0].confirm = true;
+        pair.players[1].confirm = true;
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // Team -> Character
+        check(pairState.slots[0].character==0 && pairState.slots[1].character==0,
+              "two local panels start on Rena");
+        pair.players = {};
+        pair.players[0].right = pair.players[0].rightHeld = true;
+        pair.players[0].up = pair.players[0].upHeld = true;
+        for (int i=0;i<12;++i)
+            pairMenu.updateFrame(pair, nullptr, &pairTransitions);
+        check(pairState.slots[0].character==4 && pairState.slots[1].character==0,
+              "the simultaneous fixture gives Rika to panel 0 and keeps Rena on panel 1");
+        pair.players = {};
+        pair.players[0].confirm = true;
+        pair.players[1].confirm = true;
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // Character -> Weapon
+        pair.players = {};
+        pair.players[0].up = true;
+        pair.players[1].up = true;
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // weapon 0 -> 2 on both
+        check(pairState.slots[0].weapon==2 && pairState.slots[1].weapon==2,
+              "both local panels wrap to weapon index 2");
+        pair.players = {};
+        pair.players[0].confirm = true;
+        pair.players[1].confirm = true;
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // Weapon -> Hypermode
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // Hypermode -> Controller
+        pair.players = {};
+        pair.players[0].up = true; // panel 0 chooses COM; panel 1 stays a human controller
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions);
+        check(pairState.slots[0].controller==4 && pairState.slots[1].controller==1,
+              "the simultaneous fixture pairs one COM panel with one human");
+        pair.players = {};
+        pair.players[0].confirm = true;
+        pair.players[1].confirm = true;
+        pairMenu.updateFrame(pair, nullptr, &pairTransitions); // Controller -> Ready
+        const auto pairVoices =
+            ui::selectEntryVoices(pairState, pairMenu, pair, pairTransitions);
+        check(pairVoices.size()==2 &&
+              pairVoices[0]=="data/voice/entry/rikaB" &&
+              pairVoices[1]=="data/voice/entry/renaB",
+              "simultaneous local confirms retain each panel's B entry bank");
+    }
 
     ui::ScreenInput invalid; invalid.confirm=true; invalid.player=-1;
     check(frameMenu.updateFrame(invalid)==ui::SelectAction::None,"invalid player is ignored");
