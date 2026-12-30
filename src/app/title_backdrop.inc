@@ -65,10 +65,8 @@ static bool loadTitleBackdrop(App& app, const std::string& stage) {
     for (size_t i = 0; i < state.scene.models.size(); ++i)
         state.scene.models[i].model.evalPose(nullptr, 0.f, false, state.worlds[i]);
 
-    const xm::Model* cameraMesh = nullptr;
     for (const xm::SceneModel& model : state.scene.models)
-        if (model.hasCollisionChannel(xm::StageCollisionChannel::Camera)) cameraMesh = &model.model;
-    app.cameraCollision.setMesh(cameraMesh);
+        if (model.hasCollisionChannel(xm::StageCollisionChannel::Camera)) state.cameraMesh = &model.model;
 
     // Frame the play area, not the whole stage: the visible set includes a sky dome tens of
     // thousands of units out (scene.inc:1173-1186 makes the same cut). env.dat's spawn is
@@ -112,6 +110,8 @@ static bool ensureTitleBackdrop(App& app, const std::string& stage) {
         return false;
     app.renderer.setFog(state.scene.env);
     app.renderer.setAppearance(app.appearance);
+    // A battle since the last upload left its own stage's mesh in the clamp.
+    app.cameraCollision.setMesh(state.cameraMesh);
     state.uploaded = true;
     return true;
 }

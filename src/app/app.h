@@ -188,6 +188,7 @@ struct TitleBackdropState {
     std::string                    stage;    // the stage loaded here; empty = none
     std::string                    failed;   // a stage that did not load, never retried
     bool                           uploaded = false;   // the renderer currently holds it
+    const xm::Model*               cameraMesh = nullptr;   // into `scene`, for the sweep's clamp
     render::TitleCamera            camera;
     float                          reach = 0.f;   // eye to farthest scene corner, far plane
     float                          seconds = 0.f; // the sweep's clock
