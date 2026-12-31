@@ -1,4 +1,7 @@
 #pragma once
+#include <array>
+#include <memory>
+
 #include "frontend/screen.h"
 #include "frontend/frontend_state.h"
 
@@ -18,6 +21,7 @@ private:
     int row_ = 0;
     bool back_ = false;
 };
-std::unique_ptr<Screen> makeStageSelectScreen(SpriteRenderer& batch, FrontendState& state,
-                                             std::string& error);
+// sbg00, pbg00, pbg01, pbg02, p01 and p02, uploaded by the select screen that owns the page.
+using StageSheets = std::array<int, 6>;
+std::unique_ptr<Screen> makeStageSelectScreen(FrontendState& state, const StageSheets& sheets);
 }

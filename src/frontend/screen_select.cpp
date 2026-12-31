@@ -4,7 +4,6 @@
 #include "battle/weapon_definition.h"
 #include "frontend/frontend_launch.h"
 #include "hud/hud_atlas.h"
-#include "frontend/screen_stage_select.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -377,7 +376,7 @@ std::vector<std::string> selectEntryVoices(
 }
 
 SelectScreen::SelectScreen(SpriteRenderer& batch, FrontendState& state, std::string& error)
-    : state_(state), menu_(state), batch_(batch) {
+    : state_(state), menu_(state) {
     // The scene's own state, as FUN_00408330:143-158 initialises it: this constructor IS the
     // original's scene-3 constructor, so an entry that follows a battle (FUN_00403b70 returns 3)
     // starts with the same empty selection as a fresh title->select trip. Settings that live
@@ -397,12 +396,18 @@ SelectScreen::SelectScreen(SpriteRenderer& batch, FrontendState& state, std::str
         std::snprintf(path,sizeof(path),"data/select/cos%02d",i); load(path,costumes_[i]);
         std::snprintf(path,sizeof(path),"data/select/w%02d",i); load(path,weapons_[i]);
     }
-    if (state_.stagePage) stage_=makeStageSelectScreen(batch,state_,error);
+    // FUN_00408330 loads the stage page's sheets here too, so opening it does not stall a frame.
+    // P01 and P02 serve both pages.
+    const char* stageStems[] = {"sbg00","pbg00","pbg01","pbg02"};
+    for(int i=0;i<4;++i) { std::snprintf(path,sizeof(path),"data/select/%s",stageStems[i]); load(path,stageSheets_[i]); }
+    stageSheets_[4]=shared_[3];
+    stageSheets_[5]=shared_[4];
 }
 bool SelectScreen::loaded() const {
     for (int i : shared_) if(i<0) return false;
+    for (int i : stageSheets_) if(i<0) return false;
     for(int i=0;i<16;++i) if(portraits_[i]<0 || chibi_[i]<0 || costumes_[i]<0 || weapons_[i]<0) return false;
-    return !state_.stagePage || stage_!=nullptr;
+    return true;
 }
 ScreenId SelectScreen::update(const ScreenInput& in) {
     ++frames_;
@@ -428,11 +433,7 @@ ScreenId SelectScreen::update(const ScreenInput& in) {
     // when multiple panels confirm on one simulation tick.
     voiceQueue_.append(selectEntryVoices(state_, menu_, in, transitions));
     if(action==SelectAction::Back) return state_.onlineHumans > 0 ? ScreenId::NetplayLobby : ScreenId::Title;
-    if(action==SelectAction::Stage) {
-        std::string error;
-        stage_=makeStageSelectScreen(batch_,state_,error);
-        if(!stage_) { state_.stagePage=false; std::fprintf(stderr,"[select] %s\n",error.c_str()); }
-    }
+    if(action==SelectAction::Stage) stage_=makeStageSelectScreen(state_,stageSheets_);
     return ScreenId::Select;
 }
 void SelectScreen::draw(SpriteRenderer& b) const {

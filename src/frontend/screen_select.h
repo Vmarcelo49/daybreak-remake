@@ -5,6 +5,7 @@
 #include <vector>
 #include "frontend/screen.h"
 #include "frontend/frontend_state.h"
+#include "frontend/screen_stage_select.h"
 
 namespace ui {
 // FUN_00409340: controller state differs from the selected panel's stored choices.
@@ -264,8 +265,8 @@ public:
 private:
     FrontendState& state_;
     SelectMenu menu_;
-    SpriteRenderer& batch_;
     std::unique_ptr<Screen> stage_;
+    StageSheets stageSheets_{};
     int shared_[10]{}, portraits_[16]{}, chibi_[16]{}, costumes_[16]{}, weapons_[16]{};
     // FUN_004090a0:24-26 scales the 16 roster icons in as the scene opens; frames_ IS the
     // scene's tick counter (the draw's chibi idle cycle is the original's tick % 40 / 10).

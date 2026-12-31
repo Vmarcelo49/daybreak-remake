@@ -1,5 +1,5 @@
 #include "frontend/screen_stage_select.h"
-#include "hud/hud_atlas.h"
+#include "ui/sprite.h"
 
 namespace ui {
 namespace {
@@ -9,17 +9,8 @@ int stepped(int value, int delta, int low, int high, int step) {
 }
 class StageSelectScreen final : public Screen {
 public:
-    StageSelectScreen(SpriteRenderer& batch, FrontendState& state, std::string& error)
-        : state_(state), menu_(state) {
-        const char* stems[] = {"data/select/sbg00", "data/select/pbg00", "data/select/pbg01",
-                               "data/select/pbg02", "data/select/p01", "data/select/p02"};
-        for (int i = 0; i < 6; ++i) {
-            std::string failure;
-            if (!uploadCnvSheet(batch, stems[i], sheets_[i], failure) && error.empty())
-                error = failure;
-        }
-    }
-    bool loaded() const { for (int slot : sheets_) if (slot < 0) return false; return true; }
+    StageSelectScreen(FrontendState& state, const StageSheets& sheets)
+        : state_(state), menu_(state), sheets_(sheets) {}
     const char* name() const override { return "stage"; }
     ScreenId update(const ScreenInput& input) override {
         const int oldRow = menu_.row();
@@ -70,7 +61,7 @@ private:
     FrontendState& state_;
     StageMenu menu_;
     int sound_ = -1;
-    int sheets_[6] = {-1, -1, -1, -1, -1, -1};
+    StageSheets sheets_;
 };
 }
 StageAction StageMenu::update(const ScreenInput& input) {
@@ -98,10 +89,7 @@ StageAction StageMenu::update(const ScreenInput& input) {
     } else if (input.cancel) return StageAction::Back;
     return StageAction::None;
 }
-std::unique_ptr<Screen> makeStageSelectScreen(SpriteRenderer& batch, FrontendState& state,
-                                             std::string& error) {
-    auto screen = std::make_unique<StageSelectScreen>(batch, state, error);
-    if (!screen->loaded()) return nullptr;
-    return screen;
+std::unique_ptr<Screen> makeStageSelectScreen(FrontendState& state, const StageSheets& sheets) {
+    return std::make_unique<StageSelectScreen>(state, sheets);
 }
 }

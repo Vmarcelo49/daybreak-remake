@@ -193,6 +193,7 @@ std::vector<float> distanceTo(const std::vector<float>& a, int w, int h) {
 }
 
 void blend(uint8_t* p, Rgb c, float alpha) {
+    if (alpha <= 0.f) return;  // most of a label's rectangle
     const float below = p[3] / 255.f;
     const float out = alpha + below * (1.f - alpha);
     if (out <= 0.f) return;
@@ -283,9 +284,15 @@ void paintLabel(SheetLabel label, const Style& style, int scale, uint8_t* rgba, 
                     dist = distance[static_cast<size_t>(cy) * w + cx] + std::hypot(static_cast<float>(x - cx), static_cast<float>(y - cy));
                 }
                 uint8_t* p = rgba + (static_cast<size_t>(dy) * width + dx) * 4;
-                if (edge > 0.f) blend(p, {1, 1, 1}, std::clamp(outline + edge + 0.5f - dist, 0.f, 1.f) * style.alpha);
-                blend(p, {0, 0, 0}, std::clamp(outline + 0.5f - dist, 0.f, 1.f) * style.alpha);
-                blend(p, fill, cov * style.alpha);
+                // An opaque layer hides the ones under it, so those are not worth blending.
+                const float fillAlpha = cov * style.alpha;
+                const float outlineAlpha = std::clamp(outline + 0.5f - dist, 0.f, 1.f) * style.alpha;
+                if (fillAlpha < 1.f) {
+                    if (edge > 0.f && outlineAlpha < 1.f)
+                        blend(p, {1, 1, 1}, std::clamp(outline + edge + 0.5f - dist, 0.f, 1.f) * style.alpha);
+                    blend(p, {0, 0, 0}, outlineAlpha);
+                }
+                blend(p, fill, fillAlpha);
             }
         }
     }
