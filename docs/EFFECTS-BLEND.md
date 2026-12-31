@@ -62,7 +62,8 @@ foundation parser; texture names below SJIS-decoded where ASCII):
   `DESTBLEND = ONE` and `ZWRITEENABLE = 0` for the draw, restoring both afterwards
   (`:84-89`, `:100-109`; state `0x0e` is ZWRITEENABLE, `0x07` would be ZENABLE), and `default` changes no state at all and only picks a
   technique (`:136-143`). `scene_renderer.cpp` maps that to: 2/4 → `Pass::Effect`
-  (additive, depth-tested), 3/4 → unlit shading, a quad mesh inside a shot model →
+  (additive, depth-tested), 1 to 4 → unlit shading (1/2 use the plain technique under the
+  device's `LIGHTING = FALSE`, `FUN_00654f00`), a quad mesh inside a shot model →
   `Pass::Effect`, and a non-quad mesh in a mode 0/1/3 model stays on `Pass::Opaque`.
   No case turns blending off for the *card* surfaces, which is why the pass is additive
   for every quad (V3-35, V3-38, V3-39).

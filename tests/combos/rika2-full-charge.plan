@@ -1,0 +1,4 @@
+# Rika 2 (the scythe): hold shoot through the full charge, then release.
+# FUN_0049d890 state 350 writes actor+0xf4: 1 fires item 37's six shards, 2 dismisses them (FUN_006251d0).
+# Expect in --events, with --debug-keys f2@0: 37:8 up to live=6, then 37:9, 37:11 and the enemy's hp down.
+0 200 420 shoot

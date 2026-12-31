@@ -1206,7 +1206,7 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
             d.instance = true;
             if (e.renderMode >= 0) {
                 // FUN_005f60b0 switches state on the shot record's +0x7c (:77), and the
-                // port's mapping (2/4 additive, 3/4 unlit) is where this stopped. What the
+                // port's mapping (2/4 additive, 1 to 4 unlit) is where this stopped. What the
                 // shipped models need is PER MESH, not per record: data/bullet/001/03.X is
                 // ONE shot model holding the thrown nata (mesh 0, 67 verts, an ordinary
                 // textured blade) and the two additive glow quads around it (meshes 1 and 2,
@@ -1229,7 +1229,9 @@ void SceneRenderer::setEffectInstances(const std::vector<EffectInstance>& instan
                 const bool additive = e.renderMode == 2 || e.renderMode == 4;
                 d.pass = additive || d.cardQuad ? Pass::Effect : Pass::Opaque;
                 d.flags &= ~xm::kDrawUnlit;
-                if (e.renderMode == 3 || e.renderMode == 4) d.flags |= xm::kDrawUnlit;
+                // 1 and 2 are the plain technique (FUN_006519f0), drawn under the device's own
+                // LIGHTING = FALSE: FUN_00654f00 sets it at start-up and nothing turns it on.
+                if (e.renderMode >= 1 && e.renderMode <= 4) d.flags |= xm::kDrawUnlit;
             }
             if (e.invert) d.pass = Pass::EffectInvert;
             if (e.toon) d.toon = true;

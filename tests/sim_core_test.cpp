@@ -527,6 +527,29 @@ void test_saved_combo_plans(const std::string& game) {
         check(active && activeTicks > 16, "Hanyuu 0 time stop remains active beyond the render pass budget");
         check(expired, "Hanyuu 0 time stop expires");
     }
+    {
+        auto config = satoko1_against_idle_enemies(game, 0);
+        config.slots[0] = {4, 2, false, 0, 0};
+        sim::Battle battle(config);
+        const auto plan = saved_plan("rika2-full-charge.plan");
+        unsigned shards = 0, bolts = 0, shardsLeft = 0;
+        for (unsigned t = 0; t < 600; ++t) {
+            battle.step(sim::script_inputs(plan, t));
+            if (t == 0) battle.apply_debug_keys(sim::DebugStopCpu);
+            shardsLeft = 0;
+            unsigned live = 0;
+            battle.for_each_projectile([&](const sim::ProjectileState& p) {
+                if (p.owner != 0) return;
+                shardsLeft += p.row == 8;
+                live += p.row == 9;
+            });
+            shards = std::max(shards, shardsLeft);
+            bolts = std::max(bolts, live);
+        }
+        check(shards == 6 && bolts == 6, "Rika 2's full charge raises six shards and each one fires");
+        check(shardsLeft == 0, "the shards leave after firing");
+        check(battle.actor(2).hp < 10000, "the shards' bolts hurt the enemy");
+    }
     // Friendship swaps each of the four traps for its tagged bullet; FUN_004b4090 tests +0x845.
     for (const unsigned mode : {0u, 1u}) {
         sim::Battle battle(satoko1_against_idle_enemies(game, mode));

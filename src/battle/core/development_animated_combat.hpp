@@ -335,12 +335,15 @@ public:
      (binding.character==5&&(binding.weapon==0||binding.weapon==2))){
    result.f8=damage_signed(projectile_owner_signal_.at(slot));result.known|=16u;
   }
+  // Item37's orbiting shards read actor+f4 as their fire/dismiss command (49d890).
+  if(binding.character==4&&binding.weapon==2){result.f4=damage_signed(owner_orbit_command_.at(slot));result.known|=8u;}
   return result;
  }
  void store_native_melee_scratch(unsigned slot,const RosterNativeScratch& value){
   roster_native_scratch.at(slot)=value;keiichi_motion_.at(slot).moving=value.e8;keiichi_motion_.at(slot).contact_seen=value.ec;
   if(value.known&4u)air_melee_.at(slot).strength=value.f0;
   if(value.known&16u)projectile_owner_signal_.at(slot)=unsigned(value.f8);
+  if(action_binding(slot).character==4&&action_binding(slot).weapon==2)owner_orbit_command_.at(slot)=unsigned(value.f4);
  }
  void reset_native_state_metadata(unsigned slot){
   //421080 resets684; its421100 phase admission resetsAE08. Motion/pose
