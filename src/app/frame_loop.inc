@@ -388,15 +388,6 @@ static SDL_AppResult appIterate(App* app) {
     // drives the match group while the VS presentation plays. Native builds no-op.
     plat::assetClient().poll();
 
-#ifdef DAYBREAK_ONLINE
-    // The room outlives every screen the match goes through (issue #110): the host must keep it alive
-    // at the server, and the one place reached on every such screen is here, once per frame — the
-    // match branch below runs its own tick loop and never calls tickFrontend, and the VS, the pause
-    // and the result screen are not the lobby's poll either. A joiner and a room with no server do
-    // nothing. The outcome channel uses wall time while the battle or menu owns packet routing.
-    if (app->frontend.online) app->frontend.online->lobby->keep_alive(16);
-#endif
-
     const bool capturing = !app->opts.out.empty();
 
     // Render-FPS meter tick (D1): wall-clock frames per second, frozen at 60
@@ -471,6 +462,14 @@ static SDL_AppResult appIterate(App* app) {
     app->matchAlpha = matchAlphaFor(*app, capturing);
     for (int tick = 0; tick < ticks; ++tick) {
         ++app->logicTicks;
+#ifdef DAYBREAK_ONLINE
+        // The room outlives every screen the match goes through (issue #110): the host must keep it
+        // alive at the server, and only this loop is reached on all of them. Once a tick, not once a
+        // drawn frame: the server limits how often a host asks, and a high frame rate broke the
+        // limit and closed the room. A joiner and a room with no server do nothing. The outcome
+        // channel uses wall time while the battle or menu owns packet routing.
+        if (app->frontend.online) app->frontend.online->lobby->keep_alive(16);
+#endif
         for (int p = 0; p < 4; ++p) app->tickInput[p] = app->pendingInput[p].consume();
         driveSyntheticLocalPads(*app);
         if (app->matchInput.script_active()) {
