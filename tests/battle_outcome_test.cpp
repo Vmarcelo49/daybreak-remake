@@ -94,5 +94,15 @@ int main() {
         one.propose(100, 42); one.tick(10000);
         check(one.state() == net::BattleOutcome::State::Timeout, "missing peer fails closed");
     }
+    {
+        net::BattleOutcome one(a, plan, 0);
+        one.drop(1);
+        one.propose(100, 42);
+        check(one.state() == net::BattleOutcome::State::Valid, "a peer that left during the round is not waited for");
+        net::BattleOutcome late(a, plan, 0);
+        late.propose(100, 42);
+        late.drop(1);
+        check(late.state() == net::BattleOutcome::State::Pending, "silence after the round does not waive a seal");
+    }
     std::puts("battle_outcome_test: ok");
 }

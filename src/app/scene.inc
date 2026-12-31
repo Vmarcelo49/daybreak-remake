@@ -763,7 +763,7 @@ static bool startCoreBattle(App& app, const MatchSetup& config) {
             // match, so destroying it now is a use-after-free. `tickOnlineMenus` drops it once
             // the VS screen has been reached (frame_loop.inc).
             ui::OnlineContext& context = *app.frontend.online;
-            const std::uint8_t local = context.lobby->local_peer();
+            const std::uint8_t local = context.localPeer;
             app.netSession = net::Session::online(app.coreBattle, context.socket, *context.lobby, context.matchPlan, local,
                                                   static_cast<unsigned>(ui::frontendSettings().netInputDelay));
             if (app.opts.netCorruptHashFrame >= 0 && !app.opts.out.empty())

@@ -17,7 +17,7 @@ bugs and work are tracked in GitHub issues; current architecture and status are 
 | Platforms | Linux and Windows play together. Web and macOS are out |
 | Matches | Versus, 2 to 4 humans, one per machine, with COM in the free slots, chosen together on the game's selection screen |
 | Duels | A room can be one against one instead: the host picks it on the HOST A ROOM row, the lobby's plan carries it, two players fill the room and slots 1 and 3 stay empty |
-| Disconnect | COM takes over the slot and the match goes on |
+| Disconnect | COM takes over the slot, the match goes on, and the players who stay get its result |
 
 Chosen here, and easy to change:
 
@@ -63,9 +63,11 @@ battle, logs the first frame, peer, checksums and build/protocol/simulation vers
 match-token-scoped abort. Peers acknowledge aborts, which are retransmitted to unacknowledged
 peers for a bounded period. At round end peers exchange the round frame and a rolling digest of the
 confirmed state hashes from frame zero through that frame. Each peer seals only after every offer
-matches, and presents a result only after receiving every seal. A ten-second missing-peer timeout
-fails closed; decisions are retransmitted after leaving battle, and late invalidation exits the
-result screen. Periodic retransmission lasts ten seconds; the room keeps the outcome until the
+matches, and presents a result only after receiving every seal. A peer the session dropped while the
+round was still on is not required: until 2026-12-30 it was, so one player leaving invalidated the
+match for all the others. A ten-second timeout for any other missing peer fails closed; decisions are
+retransmitted after leaving battle, and late invalidation exits the result screen. Periodic
+retransmission lasts ten seconds; the room keeps the outcome until the
 next battle, so a late offer can still receive a response. A peer can leave the room rather than
 waiting. The digest is bounded and is not a cryptographic proof of equality; the underlying state
 hash is likewise not a proof of all possible simulation state. UDP cannot guarantee timely delivery
@@ -220,7 +222,8 @@ Done on 2026-10-31, except for the owner's judgment of the layout.
 - Backing out of the selection takes everyone back to the lobby, and so does a player leaving it or a differing hash.
 - A `[network]` settings section, schema v7. The server list waits for step 7.
 - The match leaves on `Session::round_over_confirmed`, and everyone returns to the lobby after results.
-- Pause is off. The pause key leaves the match at once, and the others get a COM after the timeout.
+- Pause is off. The pause key leaves the match at once, and the others get a COM, told by the leaver or
+  else after the timeout.
 - `--net-host=PORT` and `--net-join=IP:PORT` open the lobby directly, and a room opened so asks no server for a code. A capture in a room runs at 60 Hz, since
   peers live in real time.
 

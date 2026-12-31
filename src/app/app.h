@@ -327,6 +327,7 @@ struct App {
     std::unique_ptr<net::MenuLockstep> netMenu;   // the online selection, and its linger through VS
     net::MenuLockstep::Held netMenuHeld{};
     int netWaitTicks = 0;   // how long the match has waited for its first frame
+    int netMenuWaitTicks = 0;   // and the selection's or result's lockstep for its own
 #endif
     game::Battle*                battle = &coreBattle;
     std::deque<xm::Controller>   coreShotControllers;   // this frame's shot poses

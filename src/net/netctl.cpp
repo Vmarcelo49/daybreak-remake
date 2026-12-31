@@ -27,6 +27,7 @@ const char kUsage[] =
     "  --log FILE       write `frame hash` per frame, for comparing peers\n"
     "  --game-hash N    claim this hash of the game data, to test a refusal\n"
     "  --test-outcome   exercise the battle result confirmation protocol\n"
+    "  --test-leave N   leave the match at frame N, as the pause key does\n"
     "  --test-corrupt-frame N  inject a wrong GekkoNet checksum for one frame\n"
     "Exit code: 0 played, 1 failed, 3 refused.\n";
 
@@ -82,7 +83,7 @@ int main(int argc, char** argv) try {
     std::uint32_t seed = 1;
     std::string join, joinCode, server, proxy, gameDir, logPath;
     long long forcedHash = -1;
-    int corruptFrame = -1;
+    int corruptFrame = -1, leaveFrame = -1;
     bool outcomeTest = false, duel = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -104,6 +105,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--log") logPath = value();
         else if (arg == "--game-hash") forcedHash = std::atoll(value());
         else if (arg == "--test-corrupt-frame") corruptFrame = std::atoi(value());
+        else if (arg == "--test-leave") leaveFrame = std::atoi(value());
         else if (arg == "--duel") duel = true;
         else if (arg == "--test-outcome") outcomeTest = true;
         else {
@@ -184,6 +186,12 @@ int main(int argc, char** argv) try {
             if (plan.slots[slot].peer == lobby.local_peer())
                 inputs[slot] = busy_hands(static_cast<unsigned>(session->frame()), lobby.local_peer());
         session->run(inputs);
+        if (leaveFrame >= 0 && session->frame() >= leaveFrame) {
+            session->leave();
+            lobby.leave();
+            std::printf("{\"left\":%d}\n", session->frame());
+            return 0;
+        }
         // The session owns the socket for the whole match, and the room must still be there after it
         // (issue #110): a host keeps asking, as the game's frame loop does.
         lobby.keep_alive(16);

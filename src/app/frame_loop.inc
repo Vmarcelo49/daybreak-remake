@@ -22,8 +22,10 @@ static fnd::input::Action menuCancelAction(const App& app, int slot) {
 static SDL_AppResult tickOnlineMenus(App& state) {
     App* app = &state;
     ui::OnlineContext& online = *app->frontend.online;
-    if (!app->netMenu)
-        app->netMenu = std::make_unique<net::MenuLockstep>(online.socket, *online.lobby, online.matchPlan, online.lobby->local_peer());
+    if (!app->netMenu) {
+        app->netMenu = std::make_unique<net::MenuLockstep>(online.socket, *online.lobby, online.matchPlan, online.localPeer);
+        app->netMenuWaitTicks = 0;
+    }
     // The battle's session owned the packet routing for the whole match; it is gone by the time the
     // result screen is driven here, so take the routing back or the beats never reach the peers.
     if (!app->netSession) app->netMenu->rebind();
@@ -107,6 +109,19 @@ static SDL_AppResult tickOnlineMenus(App& state) {
 
     const ui::ScreenId now = app->screens.current();
     if (invalidResult()) return leaveInvalidResult();
+    // Without every peer no frame ever runs, so the screen could not even be backed out of.
+    constexpr int kSyncTicks = 15 * 60;
+    if (!app->netMenu->started() && ++app->netMenuWaitTicks > kSyncTicks) {
+        if (now == ui::ScreenId::Result) {
+            online.resultAlone = true;
+            app->netMenu.reset();
+            app->netMenuHeld = {};
+        } else {
+            leaveOnlineSelection(*app, "Could not reach every player.");
+            app->screens.request(ui::ScreenId::NetplayLobby);
+        }
+        return SDL_APP_CONTINUE;
+    }
     if (now == ui::ScreenId::VsIntro) {
         // Normally a no-op: the VS factory already handed the seats off, before it built the match.
         handOffOnlineSeats(*app);
@@ -200,9 +215,15 @@ static SDL_AppResult tickFrontend(App& state) {
     // no `inMatch` (the match is over) but keeps the room. The selection's lockstep was dropped at
     // VS, so every peer opens a fresh one here from the same match plan, and so the same token.
     const ui::ScreenId scene = app->screens.current();
-    if (app->frontend.online && (scene == ui::ScreenId::Result ||
-                                 (scene == ui::ScreenId::Select && app->frontend.online->inMatch)))
-        return tickOnlineMenus(*app);
+    if (const ui::OnlineContext* online = app->frontend.online.get()) {
+        // A result shown alone still goes the shared way for a late abort, which ends it.
+        const net::BattleOutcome* outcome = online->lobby->battle_outcome();
+        const bool aborted = outcome && (outcome->state() == net::BattleOutcome::State::Desync ||
+                                         outcome->state() == net::BattleOutcome::State::Timeout);
+        if ((scene == ui::ScreenId::Result && (!online->resultAlone || aborted)) ||
+            (scene == ui::ScreenId::Select && online->inMatch))
+            return tickOnlineMenus(*app);
+    }
 #endif
     syncTextEntry(*app);
     runScheduledTextKeys(*app);
@@ -517,8 +538,7 @@ static SDL_AppResult appIterate(App* app) {
 #ifdef DAYBREAK_ONLINE
             // Online there is no pause to leave from, so this key leaves. The others get a COM.
             if (app->frontend.online && app->netSession && !capturing && battlePausePressed(*app)) {
-                if (app->frontend.online->lobby->battle_outcome()->state() == net::BattleOutcome::State::Pending)
-                    app->frontend.online->lobby->battle_outcome()->abort();
+                app->netSession->leave();
                 app->frontend.onlineMessage.clear();
                 endOnlineMatch(*app);
                 stopCombatAudio(*app);
@@ -530,7 +550,7 @@ static SDL_AppResult appIterate(App* app) {
                 app->frontend.onlineMessage = "Could not reach every player.";
                 endOnlineMatch(*app);
                 stopCombatAudio(*app);
-                leaveBattleTo(*app, ui::ScreenId::NetplayMenu);
+                leaveBattleTo(*app, ui::ScreenId::NetplayLobby);
                 continue;
             }
             bool roundOver = app->battle->economy().roundOver();

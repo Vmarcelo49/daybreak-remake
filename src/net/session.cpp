@@ -190,6 +190,7 @@ void MenuLockstep::run(std::uint8_t localHeld, const std::function<void(const He
     for (int i = 0; i < count; ++i) {
         const GekkoGameEvent& event = *events[i];
         if (event.type == GekkoAdvanceEvent) {
+            m_started = true;
             Held held{};
             for (int peer = 0; peer < m_peers; ++peer) {
                 MenuWire remote;
@@ -250,7 +251,12 @@ void Session::read_session_events() {
     GekkoSessionEvent** events = gekko_session_events(m_session, &count);
     // Reading does not clear them: only the next update does, and a skipped tick reads in between.
     for (int i = m_sessionEventsRead; i < count; ++i) {
-        if (events[i]->type == GekkoPlayerDisconnected) ++m_stats.disconnects;
+        if (events[i]->type == GekkoPlayerDisconnected) {
+            ++m_stats.disconnects;
+            // Actors are added in peer order, so a handle is its peer's number.
+            if (m_onlineLobby)
+                m_onlineLobby->battle_outcome()->drop(static_cast<std::uint8_t>(events[i]->data.disconnected.handle));
+        }
         if (events[i]->type != GekkoDesyncDetected) continue;
         if (m_stats.desyncs++ == 0) {
             const auto& desync = events[i]->data.desynced;
@@ -265,6 +271,10 @@ void Session::read_session_events() {
         }
     }
     m_sessionEventsRead = count;
+}
+
+void Session::leave() {
+    if (m_localPlayer >= 0) gekko_disconnect_actor(m_session, m_localPlayer);
 }
 
 bool Session::outcome_finished() const {

@@ -14,7 +14,7 @@ def port():
         return sock.getsockname()[1]
 
 
-def run(netctl, game, corrupt):
+def run(netctl, game, corrupt, leaver=False):
     proxy_port, host_port = port(), port()
     proxy = pathlib.Path(__file__).resolve().parents[1] / "tools" / "net_proxy.py"
     relay = subprocess.Popen([sys.executable, str(proxy), "--port", str(proxy_port), "--delay-ms", "80",
@@ -26,7 +26,8 @@ def run(netctl, game, corrupt):
         peers.append(subprocess.Popen([netctl, "--host", str(host_port), "--peers", "2", *common,
                                        *(["--test-corrupt-frame", "120"] if corrupt else [])],
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
-        peers.append(subprocess.Popen([netctl, "--join", f"127.0.0.1:{host_port}", *common],
+        peers.append(subprocess.Popen([netctl, "--join", f"127.0.0.1:{host_port}", *common,
+                                       *(["--test-leave", "300"] if leaver else [])],
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
         results = []
         for peer in peers:
@@ -34,6 +35,10 @@ def run(netctl, game, corrupt):
             print(output)
             assert peer.returncode == 0, "peer failed"
             results.append(json.loads([line for line in output.splitlines() if line.startswith('{')][-1]))
+        if leaver:
+            # The joiner quits mid-round: the host plays on against a COM and still has a result.
+            assert "left" in results[1] and results[0]["outcome"] == "valid", results
+            return
         expected = "desync" if corrupt else "valid"
         assert all(result["outcome"] == expected for result in results), results
         if not corrupt:
@@ -56,4 +61,5 @@ if __name__ == "__main__":
         sys.exit(77)
     run(sys.argv[1], sys.argv[2], True)
     run(sys.argv[1], sys.argv[2], False)
+    run(sys.argv[1], sys.argv[2], False, leaver=True)
     print("battle_outcome_network: ok")

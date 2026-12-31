@@ -442,6 +442,7 @@ static void handOffOnlineSeats(App& app) {
 static void endOnlineMatch(App& app) {
     if (!app.frontend.online || !app.netSession) return;
     reportNetSession(*app.netSession);
+    app.frontend.online->resultAlone = app.netSession->stats().disconnects > 0;
     app.coreBattle.set_driver(nullptr);
     app.netSession.reset();
     std::uint32_t token, seed;
@@ -2209,7 +2210,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
 
 void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 #ifdef DAYBREAK_ONLINE
-    if (static_cast<App*>(appstate)->netSession) reportNetSession(*static_cast<App*>(appstate)->netSession);
+    App& app = *static_cast<App*>(appstate);
+    // Closing the game says goodbye, so the others need not wait out the silence.
+    if (app.netSession) {
+        reportNetSession(*app.netSession);
+        app.netSession->leave();
+    }
+    if (app.frontend.online) app.frontend.online->lobby->leave();
 #endif
     appQuit(static_cast<App*>(appstate), result);
 }

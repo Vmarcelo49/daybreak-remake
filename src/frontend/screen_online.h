@@ -14,6 +14,10 @@ struct OnlineContext {
     net::UdpSocket socket;
     std::unique_ptr<net::Lobby> lobby;
     net::MatchPlan matchPlan;  // the match being played, fixed when it starts
+    // This machine's number in that plan. The lobby renumbers players when one leaves the room.
+    std::uint8_t localPeer = 0;
+    // Someone left the match, so each machine pages through the result on its own.
+    bool resultAlone = false;
     bool inMatch = false;
     // The VS hand-off has run for this match. It must run exactly once, and before the match is
     // built: the build reads the seats it records (issue #106).

@@ -40,9 +40,15 @@ void BattleOutcome::abort() {
     send();
 }
 
+void BattleOutcome::drop(std::uint8_t peer) {
+    if (m_state != State::Playing || peer >= m_peers || peer == m_localPeer) return;
+    m_dropped[peer] = true;
+}
+
 void BattleOutcome::evaluate() {
     if (m_state != State::Pending) return;
     for (std::uint8_t peer = 0; peer < m_peers; ++peer) {
+        if (m_dropped[peer]) continue;
         if (!m_offered[peer]) return;
         if (m_frames[peer] != m_frames[m_localPeer] || m_digests[peer] != m_digests[m_localPeer]) {
             abort();
@@ -54,7 +60,7 @@ void BattleOutcome::evaluate() {
         send();
     }
     for (std::uint8_t peer = 0; peer < m_peers; ++peer)
-        if (!m_sealed[peer]) return;
+        if (!m_sealed[peer] && !m_dropped[peer]) return;
     m_state = State::Valid;
     m_lastTick = std::chrono::steady_clock::now();
     m_lingerMs = 0;
@@ -63,7 +69,7 @@ void BattleOutcome::evaluate() {
 void BattleOutcome::handle(const Address& from, const std::vector<std::uint8_t>& packet) {
     if (packet.size() != kPacketSize || packet[0] != kOutcomePacket || get(packet, 1, 4) != m_token) return;
     const auto peer = packet[5], kind = packet[6];
-    if (peer >= m_peers || peer == m_localPeer || kind < 1 || kind > 4 || packet[7] != 0) return;
+    if (peer >= m_peers || peer == m_localPeer || m_dropped[peer] || kind < 1 || kind > 4 || packet[7] != 0) return;
     if (!(from == m_addresses[peer] || from == m_publics[peer] || from == m_privates[peer])) return;
     if (kind == 4) {
         if (m_state == State::Desync || m_state == State::Timeout) m_abortAcknowledged[peer] = true;
@@ -98,7 +104,7 @@ void BattleOutcome::handle(const Address& from, const std::vector<std::uint8_t>&
 
 bool BattleOutcome::abort_acknowledged() const {
     for (std::uint8_t peer = 0; peer < m_peers; ++peer)
-        if (peer != m_localPeer && !m_abortAcknowledged[peer]) return false;
+        if (peer != m_localPeer && !m_dropped[peer] && !m_abortAcknowledged[peer]) return false;
     return true;
 }
 
@@ -124,7 +130,7 @@ void BattleOutcome::send() {
     put(packet, static_cast<std::uint32_t>(m_frames[m_localPeer]), 4);
     put(packet, m_digests[m_localPeer], 8);
     for (std::uint8_t peer = 0; peer < m_peers; ++peer)
-        if (peer != m_localPeer && (!failed || !m_abortAcknowledged[peer]))
+        if (peer != m_localPeer && !m_dropped[peer] && (!failed || !m_abortAcknowledged[peer]))
             m_socket->send(m_addresses[peer], packet.data(), packet.size());
     m_sendMs = 0;
     m_sendNow = false;

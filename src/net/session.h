@@ -53,6 +53,8 @@ public:
     // match. Calling this after that session is gone gives it back, so the result's beats reach the
     // peers instead of being dropped as another session's packets.
     void rebind();
+    // Some frame has run, so every peer was reached.
+    bool started() const { return m_started; }
     bool peer_left() const { return m_peerLeft; }
     bool desynced() const { return m_desynced; }
 
@@ -63,7 +65,7 @@ private:
     MatchPlan m_plan;
     std::uint8_t m_localPeer = 0;
     int m_peers = 0;
-    bool m_peerLeft = false, m_desynced = false;
+    bool m_started = false, m_peerLeft = false, m_desynced = false;
 };
 
 class Session final : public sim::TickDriver {
@@ -87,6 +89,8 @@ public:
     bool outcome_finished() const;
     int round_over_frame() const { return m_roundOverFrame; }
     void prepare_outcome();
+    // Tells the others this player is leaving a match, so they need not wait out the silence.
+    void leave();
     // Peers compare these. A frame old enough for no rollback to reach holds its final value.
     using HashLog = std::vector<std::pair<int, std::uint32_t>>;
     void log_hashes(HashLog* log) { m_hashLog = log; }
