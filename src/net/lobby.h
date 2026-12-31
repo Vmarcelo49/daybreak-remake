@@ -19,7 +19,7 @@ constexpr std::uint8_t kProtocolVersion = 7;  // 7: the plan says whether the ro
 // it. A change that moves a SIM fingerprint (AGENTS.md) moves this. Two builds that simulate
 // differently would otherwise pass the lobby and desync in the match (issue #121: 1.0.0 and
 // 1.0.1 did, on protocol 4).
-constexpr std::uint8_t kSimulationVersion = 1;
+constexpr std::uint8_t kSimulationVersion = 2;  // 2: Rika 2's full-charge shards fire
 // What a hello carries: both, so either difference is refused before a match. Protocol 4 and
 // older sent the bare protocol number, which no value of this can equal.
 constexpr std::uint16_t compatibility_version(std::uint8_t protocol, std::uint8_t simulation) {
