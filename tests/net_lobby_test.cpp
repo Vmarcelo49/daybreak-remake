@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <thread>
 #include <utility>
@@ -557,6 +558,64 @@ void settle(std::vector<net::Lobby*> lobbies, Done done) {
     }
 }
 
+// A room of two that has just started, for the cases below.
+struct StartedRoom {
+    net::UdpSocket hostSocket, joinerSocket;
+    std::unique_ptr<net::Lobby> host, joiner;
+
+    StartedRoom() {
+        std::string error;
+        check(hostSocket.open(0, error) && joinerSocket.open(0, error), "open: " + error);
+        net::Address hostAddress;
+        net::parse_address("127.0.0.1:" + std::to_string(hostSocket.port()), hostAddress);
+        host = std::make_unique<net::Lobby>(net::Lobby::host(hostSocket, sample_plan(), 42));
+        joiner = std::make_unique<net::Lobby>(net::Lobby::join(joinerSocket, hostAddress, 42));
+        start();
+    }
+    void start() {
+        host->set_choice({"host", true});
+        joiner->set_choice({"a", true});
+        settle({host.get(), joiner.get()}, [&] { return host->can_start(); });
+        host->start();
+        check(host->plan().started, "the room did not start");
+    }
+};
+
+// The host can be back in the room while a joiner is still in the match, and then the joiner's lobby
+// reads the next match's token before that match ends for it. The next start must still reach it.
+void test_host_back_first_does_not_strand_the_joiner() {
+    StartedRoom room;
+    net::Lobby &host = *room.host, &joiner = *room.joiner;
+    settle({&host, &joiner}, [&] { return host.ready() && joiner.ready(); });
+    check(host.ready() && joiner.ready(), "the first match did not start");
+    host.next_match(111, 222);
+    settle({&host, &joiner}, [&] { return joiner.plan().token == 111; });
+    check(joiner.plan().token == 111, "the joiner never saw the next match's plan");
+    joiner.next_match(0, 0);
+    room.start();
+    settle({&host, &joiner}, [&] { return host.ready() && joiner.ready(); });
+    check(joiner.ready() && host.ready(), "the second match never started for the joiner");
+}
+
+// A joiner that leaves, or goes silent, as the match starts would never acknowledge it: the host
+// takes the start back instead of waiting for them for good.
+void test_a_start_nobody_answers_is_taken_back() {
+    {
+        StartedRoom room;
+        const std::uint32_t token = room.host->plan().token;
+        room.joiner->leave();
+        settle({room.host.get()}, [&] { return !room.host->plan().started; });
+        check(!room.host->plan().started && room.host->plan().peerCount == 1, "a leaver held the start");
+        check(room.host->plan().token != token, "the abandoned match kept its token");
+        check(!room.host->plan().ready[0], "the host stayed ready after the start was taken back");
+    }
+    {
+        StartedRoom room;
+        for (int i = 0; i < 60; ++i) room.host->poll(100);
+        check(!room.host->plan().started && room.host->plan().peerCount == 1, "a silent joiner held the start");
+    }
+}
+
 void test_over_sockets() {
     net::UdpSocket hostSocket, aSocket, bSocket, cSocket, dSocket, eSocket;
     std::string error;
@@ -711,6 +770,8 @@ void test_duel_room() {
 int main() {
     test_round_trips();
     test_malformed();
+    test_host_back_first_does_not_strand_the_joiner();
+    test_a_start_nobody_answers_is_taken_back();
     test_over_sockets();
     test_duel_room();
     test_room_survives_a_match();

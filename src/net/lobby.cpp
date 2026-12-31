@@ -346,7 +346,7 @@ void Lobby::start() {
 }
 
 void Lobby::next_match(std::uint32_t token, std::uint32_t seed) {
-    m_playedToken = m_plan.token;
+    m_playedToken = m_startedToken;
     m_ready = false;
     m_choice.ready = false;
     m_sinceHeard = 0;
@@ -357,6 +357,14 @@ void Lobby::next_match(std::uint32_t token, std::uint32_t seed) {
     m_plan.seed = seed;
     m_plan.started = false;
     m_plan.ready = {};
+}
+
+void Lobby::abandon_start() {
+    m_plan.started = false;
+    m_plan.token = new_client_id();
+    m_plan.ready = {};
+    m_choice.ready = false;
+    m_acked = {};
 }
 
 void Lobby::leave() {
@@ -523,6 +531,7 @@ void Lobby::handle(const Address& from, const std::vector<std::uint8_t>& packet)
         // The newest answer tells the time to the host and back, and the host passes it around.
         m_plan.pingMs[peer] = static_cast<std::uint16_t>(m_clock - m_sentAt[echo % kPingSlots]);
         if (plan.started && plan.token != m_playedToken) {
+            if (!m_ready) m_startedToken = plan.token;
             m_ready = true;
             send_hello(true);
         }
@@ -533,7 +542,11 @@ void Lobby::handle(const Address& from, const std::vector<std::uint8_t>& packet)
     if (decode_bye(packet)) {
         for (std::uint8_t i = 1; i < m_plan.peerCount && !known; ++i)
             if (m_plan.peers[i] == from) known = i;
-        if (known && !m_plan.started) remove_peer(known);
+        // Once everyone has acknowledged the start, the match is the session's business.
+        if (known && !m_ready) {
+            remove_peer(known);
+            if (m_plan.started) abandon_start();
+        }
         return;
     }
     Hello hello;
@@ -623,12 +636,14 @@ void Lobby::poll(unsigned elapsedMs) {
     for (std::uint8_t i = 0; i < m_plan.peerCount; ++i) allReady = allReady && m_plan.ready[i];
     m_sinceAllReady = allReady ? m_sinceAllReady + elapsedMs : 0;
 
-    if (m_isHost && !m_plan.started) {
+    if (m_isHost && !m_ready) {
+        const std::uint8_t before = m_plan.peerCount;
         for (std::uint8_t i = 1; i < m_plan.peerCount;) {
             m_sincePeer[i] += elapsedMs;
             if (m_sincePeer[i] >= kSilenceMs) remove_peer(i);
             else ++i;
         }
+        if (m_plan.started && m_plan.peerCount != before) abandon_start();
     }
     if (m_sinceSend >= kResendMs) {
         m_sinceSend = 0;

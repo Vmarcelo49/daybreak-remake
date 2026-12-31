@@ -173,6 +173,8 @@ private:
     bool full_mesh() const;
     void apply_choice(std::uint8_t peer, const LocalChoice& choice);
     void remove_peer(std::uint8_t peer);
+    // A start someone will never acknowledge. Its new token also turns away whoever went ahead with it.
+    void abandon_start();
 
     std::unique_ptr<BattleOutcome> m_battleOutcome;
     UdpSocket* m_socket;
@@ -187,7 +189,8 @@ private:
     std::array<std::uint16_t, 4> m_echo{};
     std::array<unsigned, kPingSlots> m_sentAt{};
     std::uint16_t m_sequence = 0;
-    std::uint32_t m_playedToken = 0;
+    // A joiner's: the token of the start it took up, and of the last match it finished.
+    std::uint32_t m_startedToken = 0, m_playedToken = 0;
     unsigned m_clock = 0;
     // The reachable address of each peer we have heard from, by client ID.
     struct Link {

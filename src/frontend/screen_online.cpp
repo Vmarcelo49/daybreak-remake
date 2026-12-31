@@ -292,6 +292,8 @@ public:
         ++ticks_;
         if (lobby.refused() != net::Refusal::None) return close(refusalWords(lobby.refused()));
         if (lobby.host_lost()) return close(lostWords(lobby));
+        // The lobby takes back a start that someone left, and every ready sign with it.
+        if (lobby.is_host() && !lobby.plan().ready[0]) choice_.ready = false;
         if (lobby.is_host() && lobby.can_start()) lobby.start();
         if (lobby.ready()) return begin_selection();
 
