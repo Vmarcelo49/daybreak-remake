@@ -26,8 +26,9 @@ src/dst specs are constant and never depend on which source ran.
   channel assigned; a full voice/SFX bus returns −1 (backpressure, no voice
   stealing) and an explicit `req.channel` that is busy or out of range is −1.
 - **Volumes.** Four option-screen sliders; effective gain is `bus_gain(bus,
-  master)` applied with `SDL_SetAudioStreamGain` per stream. No UI slider
-  exists, so UI cues follow the SFX bus. Gains are cached, so `set_volumes`
+  master)` times the original's shipped level (`FUN_00647e00`: music -4 dB, SE
+  -8 dB, voice 0 dB; issue #132), applied with `SDL_SetAudioStreamGain` per
+  stream. No UI slider exists, so UI cues follow the SFX bus. Gains are cached, so `set_volumes`
   before `open` still applies.
 - **UnlockGate.** Null gate = always ready (native). Web passes a `Gated`
   gate; pushes and `play` calls while gated are dropped and never queued, so

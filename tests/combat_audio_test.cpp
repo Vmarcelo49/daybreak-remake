@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/audio_engine.h"
 #include "audio/combat_audio.h"
 
 using namespace fnd::audio;
@@ -37,6 +38,16 @@ public:
 }  // namespace
 
 int main() {
+    // FUN_00647e00's shipped mix: SE and menu cues 8 dB down, music 4, voices full.
+    {
+        Sdl3Engine engine;
+        engine.set_volumes(Volumes{});
+        const auto db = [](float applied) { return 20.f * std::log10(applied); };
+        CHECK(std::abs(db(engine.bus_gain_applied(SfxBus::Ui)) + 8.f) < .01f);
+        CHECK(std::abs(db(engine.bus_gain_applied(SfxBus::Sfx)) + 8.f) < .01f);
+        CHECK(std::abs(db(engine.music_gain()) + 4.f) < .01f);
+        CHECK(engine.bus_gain_applied(SfxBus::Voice) == 1.f);
+    }
     // Spatial-SE adapter: source and listener positions are in world units; the original
     // sets distanceFactor .01, listener rolloff .0002 and buffer min distance 3. DirectSound
     // defines inverse-distance rolloff beyond minimum, so this pins unity at min, half at

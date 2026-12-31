@@ -28,11 +28,17 @@ namespace {
 bool outputMuted = false;
 constexpr int kMixFrameBytes = 2 * 2;  // S16 stereo: 2 channels x 2 bytes
 
+// The original's shipped mix, FUN_00647e00: music 96, voice 100 and SE 92 of 100, one percent being
+// one decibel of attenuation (FUN_0065a090, FUN_0065b9f0: volume * master - 10000 millibels). Port
+// rule: a slider at 100 is that level, not full scale.
+constexpr float kMusicLevel = 0.6310f;  // -4 dB
+constexpr float kSeLevel = 0.3981f;     // -8 dB
+
 float gain_for(SfxBus bus, const Volumes& v) {
     switch (bus) {
-        case SfxBus::Ui: return bus_gain(v.sfx, v.master);  // no UI slider; SFX owns cues
         case SfxBus::Voice: return bus_gain(v.voice, v.master);
-        case SfxBus::Sfx: return bus_gain(v.sfx, v.master);
+        case SfxBus::Ui:  // no UI slider; SFX owns cues
+        case SfxBus::Sfx: return kSeLevel * bus_gain(v.sfx, v.master);
     }
     return 1.0f;
 }
@@ -190,7 +196,7 @@ void Sdl3Engine::set_volumes(const Volumes& v) {
     Volumes effective = v;
     if (outputMuted) effective.master = 0;
     Impl& im = *impl_;
-    im.music_gain = bus_gain(effective.music, effective.master);
+    im.music_gain = kMusicLevel * bus_gain(effective.music, effective.master);
     im.ui_gain = gain_for(SfxBus::Ui, effective);
     im.voice_gain = gain_for(SfxBus::Voice, effective);
     im.sfx_gain = gain_for(SfxBus::Sfx, effective);
