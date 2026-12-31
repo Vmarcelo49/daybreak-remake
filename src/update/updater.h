@@ -30,7 +30,7 @@ inline constexpr const char* kWorkspaceDirectory = ".daybreak-update";
 // journal alone — including by a future launcher that cannot load the game (issues #119/#118).
 inline constexpr const char* kBackupDirectory = "backup";
 
-enum class CheckStatus { UpToDate, Available, Skipped, ManualOnly, Failed };
+enum class CheckStatus { UpToDate, Available, ManualOnly, Failed };
 
 struct CheckResult {
     CheckStatus status = CheckStatus::Failed;
@@ -51,7 +51,6 @@ struct CheckSettings {
     // and the step-4 fixture set it explicitly.
     std::string manifestUrl;
     Version currentVersion;
-    std::string skipVersion;  // empty = do not skip anything
     TrustedKeys keys;
     std::function<bool(std::uint64_t received, std::uint64_t total)> progress;
     std::function<bool()> cancelled;

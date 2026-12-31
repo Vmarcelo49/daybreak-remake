@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The title's update notice, driven with real input, and the screen captures (issue #100).
 
-A menu script presses the same edges the pad and keyboard produce: the title menu moves
-into the notice, across all four choices, back up, and the menu still works. Later hides
-the notice, Skip writes [update] skip_version, and Release notes is logged instead of
-opening a browser (the test build's SDL_OpenURL stub). Every step is captured with --out.
+A menu script presses the same edges the pad and keyboard produce. An available update must
+open the update screen with no input; cancelling it returns to a title that does not start it
+again and whose menu works. The manual notice takes the input, goes back up to the menu, and
+its release page is logged instead of opened (the test build's SDL_OpenURL stub).
 
 Also captures the update screen's four phases and its failure panel, in English and
 Japanese, under build/captures/update-*.png.
@@ -15,7 +15,6 @@ import os
 import shutil
 import subprocess
 import sys
-import time
 import tempfile
 import zlib
 import struct
@@ -108,77 +107,48 @@ def main():
                         "--launch=daybreak-bin"], check=True, stdout=subprocess.DEVNULL)
         install = fixtures.make_install(stage, root / "install", game_dir)
 
-        # The banner takes the input as soon as it appears (owner review), so the scripts
-        # start from it being focused; UP goes back to the menu.
-        into_notice = "WAIT 25\n"
-        steps = [
-            ("update-notice-available-en", "", "en"),
-            ("update-notice-available-ja", "", None),
-            ("update-notice-available-4x3-en", "", "en"),
-            ("update-notice-update-en", into_notice, "en"),
-            ("update-notice-update-ja", into_notice, None),
-            ("update-notice-notes-en", into_notice + "RIGHT\nWAIT 2\n", "en"),
-            ("update-notice-later-en", into_notice + "RIGHT\nWAIT 2\nRIGHT\nWAIT 2\n", "en"),
-            ("update-notice-skip-en", into_notice + "RIGHT\nWAIT 2\nRIGHT\nWAIT 2\nRIGHT\nWAIT 2\n", "en"),
-        ]
-        for name, script, language in steps:
-            size = "1024x768" if "4x3" in name else "1280x720"
-            capture(install, binary, name, script, language, frames=45, size=size)
+        def expect(log, needle, what):
+            if needle in log:
+                return True
+            print("update_screens_test: %s:\n%s" % (what, log[-2000:]), file=sys.stderr)
+            return False
 
-        # Later: confirm on the third choice hides the notice for the rest of the launch.
-        _, log = capture(install, binary, "update-notice-later-confirmed-en",
-                         into_notice + "RIGHT\nWAIT 2\nRIGHT\nWAIT 2\nCONFIRM\nWAIT 3\n",
-                         "en", frames=48)
-        # Skip: confirm on the fourth choice writes skip_version and hides it.
-        _, log = capture(install, binary, "update-notice-skip-confirmed-en",
-                         into_notice + "RIGHT\nWAIT 2\nRIGHT\nWAIT 2\nRIGHT\nWAIT 2\n"
-                         "CONFIRM\nWAIT 3\n", "en", frames=50)
-        # Skip's side effect needs a settings-active run: a bounded capture never reads or
-        # writes the user config (usesUserConfig), so this is a plain interactive launch
-        # that is stopped once the setting has been written.
-        skip_script = install / "skip.txt"
-        skip_script.write_text(into_notice + "RIGHT\nWAIT 2\nRIGHT\nWAIT 2\nRIGHT\n"
-                               "WAIT 2\nCONFIRM\nWAIT 5\n")
-        env = dict(os.environ, XDG_CONFIG_HOME=str(install / "config"),
-                   SDL_AUDIODRIVER="dummy")
-        process = subprocess.Popen(
-            [str(install / "daybreak-bin"), "--screen=title", "--title-backdrop=off",
-             "--no-audio", "--update-result=available", "--language=en",
-             "--menu-script=" + str(skip_script)],
-            cwd=install, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(8)
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-        settings = install / "config" / "daybreak-decomp" / "settings.conf"
-        if not settings.is_file() or "skip_version = 9.9.9" not in settings.read_text():
-            print("update_screens_test: Skip did not write skip_version: %s"
-                  % (settings.read_text() if settings.is_file() else "no file"),
-                  file=sys.stderr)
+        for suffix, language in (("en", "en"), ("ja", None)):
+            for kind in ("manual", "unavailable", "updated"):
+                capture(install, binary, "update-notice-%s-%s" % (kind, suffix), "", language,
+                        result=kind, frames=45)
+        capture(install, binary, "update-notice-manual-4x3-en", "", "en", result="manual",
+                frames=45, size="1024x768")
+
+        # An available update starts with no input at all.
+        _, log = capture(install, binary, "update-auto-start-en", "", "en", frames=90)
+        if not expect(log, "scene: update", "the title did not start the update"):
             return 1
-        # Release notes: logged, never opened (the test build's stub).
-        _, log = capture(install, binary, "update-notice-notes-confirmed-en",
-                         into_notice + "RIGHT\nWAIT 2\nCONFIRM\nWAIT 3\n", "en", frames=48)
-        if "[update] open " + NOTICE_URL not in log:
-            print("update_screens_test: Release notes did not log the URL:\n" + log[-2000:],
-                  file=sys.stderr)
-            return 1
-        # Back up into the menu, move the menu, and confirm it still works (item 4 is
-        # KeyConfig, whose scene name proves the menu responded).
-        # Back to the menu (item 0), move down to 1 and back up to 0, then confirm Story:
-        # the log proves the menu responded after the notice.
-        back = into_notice + "UP\nWAIT 3\nDOWN\nWAIT 3\nUP\nWAIT 3\n"
-        capture(install, binary, "update-notice-back-to-menu-en", back, "en", frames=44)
-        _, log = capture(install, binary, "update-notice-menu-confirm-en",
-                         back + "CONFIRM\nWAIT 3\n", "en", frames=120)
-        if "scene: prologue" not in log and "scene: opening" not in log:
-            print("update_screens_test: the menu did not respond after the notice:\n"
+        # Cancelled: back on the title, which stays there and whose menu answers. Story opens
+        # with the prologue movie, whose scene logs as "opening".
+        cancelled = "WAIT 80\nCANCEL\nWAIT 60\n"
+        _, log = capture(install, binary, "update-auto-cancelled-en", cancelled, "en", frames=240)
+        if log.count("scene: update") != 1 or log.count("scene: title") != 2:
+            print("update_screens_test: a cancelled update started again or did not return:\n"
                   + log[-2000:], file=sys.stderr)
             return 1
-        print("update_screens_test: Later hides, Skip writes skip_version, Notes is logged, "
-              "and the menu still works")
+        _, log = capture(install, binary, "update-auto-menu-en", cancelled + "CONFIRM\n", "en",
+                         frames=180)
+        if not expect(log, "scene: opening", "the menu did not respond after a cancelled update"):
+            return 1
+
+        # The manual notice: its page is logged, never opened, and UP gives the menu back.
+        _, log = capture(install, binary, "update-notice-page-en", "WAIT 25\nCONFIRM\nWAIT 3\n",
+                         "en", result="manual", frames=48)
+        if not expect(log, "[update] open " + NOTICE_URL, "the release page was not logged"):
+            return 1
+        _, log = capture(install, binary, "update-notice-menu-confirm-en",
+                         "WAIT 25\nUP\nWAIT 3\nCONFIRM\nWAIT 3\n", "en", result="manual",
+                         frames=120)
+        if not expect(log, "scene: opening", "the menu did not respond after the notice"):
+            return 1
+        print("update_screens_test: an update starts by itself once, cancel gives the menu back, "
+              "and the manual notice links its page")
 
         # The update screen: every phase and one failure, in both languages.
         phases = [("progress", "update-progress-downloading"),

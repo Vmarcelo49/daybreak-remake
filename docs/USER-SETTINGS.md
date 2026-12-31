@@ -52,8 +52,7 @@ post = off                    # the screen-filter row: off, on, soft or crisp
 backdrop = stage03            # the stage drawn live behind the title menu (issue #98): stage03 (default) or stage13; empty is the original art
 
 [update]
-check = on                    # ask GitHub once per launch whether a newer release exists (issue #100)
-skip_version =                # a version the player asked not to be offered again; empty skips nothing
+check = on                    # ask GitHub once per launch whether a newer release exists, and install it (issue #100)
 
 [audio]
 master = 100                  # 0..100, one per bus
@@ -75,11 +74,10 @@ pad2_guid =
 …
 ```
 
-* `[update] check` and `[update] skip_version` (issue #100, step 4) are the updater's two
-  settings. `check = off` is the Options screen's UPDATES row, and it also cancels a check
-  already in flight. `skip_version` is written by the title notice's "Skip this version";
-  it is `X.Y.Z` or empty, and a malformed value is a value error (that key defaults, the
-  rest of the file applies). Both are read by the title screen only.
+* `[update] check` (issue #100, step 4) is the Options screen's UPDATES row: `off` stops the
+  check and the automatic update, and also cancels a check already in flight. `skip_version`,
+  from the same version, is retired: a file that carries it loads without a warning and the
+  next save drops it.
 * `[game] install_dir` (issue #36) is the game folder a run last opened, so **one config
   file owns the install path**: the packaged launcher reads this key and no longer keeps an
   `install.conf` of its own, and a direct binary run honours the remembered folder instead
@@ -165,8 +163,8 @@ pad2_guid =
 | 5 | issue #21 row 1 added `[render] shadows` | migrated: every value kept, the language defaults to Japanese |
 | 6 | added `[game] language` | migrated: every value kept, `[network]` takes its defaults |
 | 7 | added `[network]`, for online play | migrated: every value kept, `[title]` takes the shipped default (the shrine by day; `backdrop = off` restores the original art) |
-| 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | migrated: every value kept, `[update]` takes its defaults (check on, nothing skipped) |
-| 9 | issue #100 added `[update] check` and `skip_version` | migrated: every value kept, `[render] post` takes its default (off) |
+| 8 | issue #98 added `[title] backdrop`, the title-screen backdrop | migrated: every value kept, `[update]` takes its defaults (check on) |
+| 9 | issue #100 added `[update] check` and `skip_version` (since retired) | migrated: every value kept, `[render] post` takes its default (off) |
 | 10 | added `[render] post`, the screen filter | migrated: every value kept, vsync on, no frame limit and the Discord status on |
 | 11 | added `[display] vsync` and `frame_limit`, and `[game] discord` | current |
 

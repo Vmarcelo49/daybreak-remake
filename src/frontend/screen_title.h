@@ -120,21 +120,14 @@ public:
     // because a stage is a scene the renderer owns, not something this batch can upload.
     void setBackdropLive(bool live) { backdropLive_ = live; }
 
-    // The host hands the worker's result here (issue #100, step 4). Every result that is
-    // worth interrupting a player for becomes a notice; Failed, UpToDate, Skipped and an
+    // The host hands the worker's result here (issue #100, step 4). Failed, UpToDate and an
     // untrusted signature never reach the screen.
     void setUpdateNotice(const UpdateNotice& notice) override {
-        notice_.set(notice);
-        // The owner's call: the notice is a banner over the logo and takes the input as
-        // soon as it appears, so an update is never missed. Up/cancel goes back to the menu.
-        if (updateNoticeChoiceCount(notice) > 0) {
-            noticeFocus_ = true;
-            notice_.focus(true);
-        }
+        notice_ = notice;
+        // The owner's call: a notice with a choice takes the input as soon as it appears, so
+        // it is never missed. Up/cancel goes back to the menu.
+        noticeFocus_ = updateNoticeHasLink(notice);
     }
-    bool updateNoticeVisible() const override { return notice_.visible(); }
-    // The device-free frontend test drives the notice without a GPU.
-    const UpdateNoticeMenu& updateNotice() const { return notice_; }
 
 private:
     void drawNotice(SpriteRenderer& batch) const;
@@ -143,7 +136,7 @@ private:
     FrontendState& state_;
     int       sheets_[kTitleSheetCount] = {-1, -1, -1};
     TitleMenu menu_;
-    UpdateNoticeMenu notice_;
+    UpdateNotice notice_;
     bool      noticeFocus_ = false;
     mutable CaptionText face_;
     bool      faceLoaded_ = false;

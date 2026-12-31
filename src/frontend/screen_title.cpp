@@ -61,48 +61,25 @@ bool TitleScreen::loaded() const {
 }
 
 ScreenId TitleScreen::update(const ScreenInput& in) {
-    if (notice_.visible()) {
-        if (noticeFocus_) {
-            if (in.up || in.cancel) {
-                noticeFocus_ = false;
-                notice_.focus(false);
-                sound_ = 1;
-                return ScreenId::Title;
-            }
-            const UpdateNoticeAction chosen = notice_.update(in);
-            switch (chosen) {
-                case UpdateNoticeAction::Update:
-                    notice_.hide();
-                    return ScreenId::Update;
-                case UpdateNoticeAction::Notes:
-                    openUrl(notice_.notice().notes.c_str());
-                    sound_ = 0;
-                    break;
-                case UpdateNoticeAction::Later:
-                    notice_.hide();
-                    noticeFocus_ = false;
-                    notice_.focus(false);
-                    sound_ = 1;
-                    break;
-                case UpdateNoticeAction::Skip:
-                    noticeFocus_ = false;
-                    notice_.focus(false);
-                    sound_ = 0;
-                    break;
-                case UpdateNoticeAction::None:
-                    break;
-            }
-            return ScreenId::Title;
+    // Every frame until the switcher takes it: a fade already under way ignores the first ask. Without
+    // a face the update screen cannot be built, and the menu must still work.
+    if (notice_.kind == UpdateNoticeKind::Available && faceLoaded_) return ScreenId::Update;
+    if (noticeFocus_) {
+        if (in.up || in.cancel) {
+            noticeFocus_ = false;
+            sound_ = 1;
+        } else if (in.confirm) {
+            openUrl(notice_.notes.c_str());
+            sound_ = 0;
         }
-        // Down from the last title item moves into the notice; the title menu keeps its
-        // own machine until then (the task's "does not steal input").
-        if (in.down && menu_.selected() == kTitleItemCount - 1 &&
-            updateNoticeChoiceCount(notice_.notice()) > 0) {
-            noticeFocus_ = true;
-            notice_.focus(true);
-            sound_ = 2;
-            return ScreenId::Title;
-        }
+        return ScreenId::Title;
+    }
+    // Down from the last title item moves into the notice; the title menu keeps its
+    // own machine until then (the task's "does not steal input").
+    if (in.down && menu_.selected() == kTitleItemCount - 1 && updateNoticeHasLink(notice_)) {
+        noticeFocus_ = true;
+        sound_ = 2;
+        return ScreenId::Title;
     }
     if (turnVersusFormat(in, menu_.selected(), state_.versusDuel)) {
         sound_ = 2;
@@ -142,7 +119,7 @@ void TitleScreen::draw(SpriteRenderer& batch) const {
                          kTitleItemX, kTitleItemStride * (float)i + kTitleItemY0);
     }
     if (menu_.selected() == (int)TitleItem::Versus) drawVersusFormat(batch);
-    if (notice_.visible()) drawNotice(batch);
+    if (notice_.active()) drawNotice(batch);
 }
 
 // Beside the row it belongs to, and only while that row is the one the arrows would change.
@@ -161,12 +138,11 @@ void TitleScreen::drawVersusFormat(SpriteRenderer& batch) const {
 }
 
 void TitleScreen::drawNotice(SpriteRenderer& batch) const {
-    const UpdateNotice& notice = notice_.notice();
-    const int choices = updateNoticeChoiceCount(notice);
+    const bool link = updateNoticeHasLink(notice_);
     // A banner over the logo (owner review): large, centred, unmissable, and clear of the
     // menu cells that start at y=285.
     constexpr float kLeft = 70.f, kRight = 730.f, kTop = 36.f;
-    const float height = choices > 0 ? 176.f : 96.f;
+    const float height = link ? 122.f : 96.f;
     // Nearly opaque: the banner sits over the logo, and a translucent panel let the bright
     // logo glyphs through the text (owner review).
     batch.pushSolid({kLeft, kTop, kRight - kLeft, height},
@@ -177,29 +153,13 @@ void TitleScreen::drawNotice(SpriteRenderer& batch) const {
         const float width = face_.width(value) * size / 64.f;
         face_.draw(batch, value, 400.f - width / 2.f, y, size / 64.f, colour, 1.2f);
     };
-    text(updateNoticeLine(notice).c_str(), kTop + 18.f, 24.f, kWhite);
-    if (choices == 0) return;
-    // Two centred rows of two large choices, each with the same highlight the menus use.
-    const int perRow[2] = {2, 2};
-    for (int row = 0; row < 2; ++row) {
-        float total = 0.f;
-        for (int i = 0; i < perRow[row]; ++i) {
-            const int choice = row * 2 + i;
-            total += face_.width(updateNoticeChoiceLabel(notice, choice)) * 20.f / 64.f;
-        }
-        total += 40.f * (perRow[row] - 1);
-        float x = 400.f - total / 2.f;
-        const float y = kTop + 74.f + row * 54.f;
-        for (int i = 0; i < perRow[row]; ++i) {
-            const int choice = row * 2 + i;
-            const char* label = updateNoticeChoiceLabel(notice, choice);
-            const float width = face_.width(label) * 20.f / 64.f;
-            const bool selected = noticeFocus_ && notice_.selected() == choice;
-            if (selected) batch.pushSolid({x - 10.f, y - 6.f, width + 20.f, 34.f}, kHighlight);
-            face_.draw(batch, label, x, y, 20.f / 64.f, selected ? kWhite : kPale, 1.2f);
-            x += width + 40.f;
-        }
-    }
+    text(updateNoticeLine(notice_).c_str(), kTop + 18.f, 24.f, kWhite);
+    if (!link) return;
+    const char* label = say({"公開ページを開く", "Open release page"});
+    const float width = face_.width(label) * 20.f / 64.f;
+    const float y = kTop + 74.f;
+    if (noticeFocus_) batch.pushSolid({390.f - width / 2.f, y - 6.f, width + 20.f, 34.f}, kHighlight);
+    text(label, y, 20.f, noticeFocus_ ? kWhite : kPale);
 }
 
 std::unique_ptr<Screen> makeTitleScreen(SpriteRenderer& batch, FrontendState& state, std::string& error) {

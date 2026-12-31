@@ -116,9 +116,6 @@ public:
     // The title's update notice (issue #100). The host calls it when the worker's result
     // arrives and when a title screen is rebuilt; every other screen ignores it.
     virtual void setUpdateNotice(const UpdateNotice&) {}
-    // Whether the title is still showing its notice; the host uses it to remember that
-    // Later/Skip hid it for the rest of the launch (issue #100, step 4).
-    virtual bool updateNoticeVisible() const { return false; }
     // True once the update screen has installed a release and the host should save,
     // shut down and relaunch into it. Fills the entry point and the version replaced.
     virtual bool wantsRelaunch(std::string*, std::string*) { return false; }

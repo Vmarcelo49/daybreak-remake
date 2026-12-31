@@ -191,7 +191,6 @@ def build(fixtures, stub, release_sign):
     scenario("good", good, new_archive, first_secret, first_public)
     scenario("uptodate", update_manifest_text(OLD_VERSION, new_archive), new_archive,
              first_secret, first_public)
-    scenario("skip", good, new_archive, first_secret, first_public)
     scenario("manual", good.replace("format = 1", "format = 2"), new_archive,
              first_secret, first_public)
     scenario("badsig", good, new_archive, first_secret, first_public, tamper=True)

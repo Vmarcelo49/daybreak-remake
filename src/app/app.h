@@ -208,8 +208,7 @@ struct UpdateHostState {
     ui::UpdateNotice notice;
     bool started = false;
     bool delivered = false;
-    bool dismissed = false;
-    bool deliveredToTitle = false;
+    bool attempted = false;  // one automatic update per launch
 };
 #endif
 

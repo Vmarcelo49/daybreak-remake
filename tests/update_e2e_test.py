@@ -2,10 +2,10 @@
 """The whole update through the real binary (issue #100, step 4).
 
 A synthetic install of the packaged build (version 0.2.1), a 0.2.2 release built with the
-real tools and signed with a throwaway key, served over the step-2 loopback server. A menu
-script drives title -> notice -> Update -> progress -> relaunch; the test then checks the
-new manifest, the untouched game files and the cleaned workspace. A second run with a
-corrupted archive must fail as "damaged" and leave 0.2.1 intact.
+real tools and signed with a throwaway key, served over the step-2 loopback server. It
+presses nothing: the title must start the update by itself, through progress and relaunch.
+The test then checks the new manifest, the untouched game files and the cleaned workspace.
+A second run with a corrupted archive must fail as "damaged" and leave 0.2.1 intact.
 
 The binary under test is daybreak_e2e: the same game built with DAYBREAK_UPDATE_TEST_BUILD,
 which is the only build that accepts --test-update-key. A release build refuses to compile
@@ -30,14 +30,6 @@ import update_e2e_fixtures as fixtures  # noqa: E402
 SKIP = 77
 N = "0.2.1"
 NEXT = "0.2.2"
-# The notice takes the input as soon as it appears (issue #100, the owner's review), so the
-# confirm goes straight to Update. Anything before it would be that banner's own input: a
-# leading UP dismisses it and the following DOWN/CONFIRM land on the title menu.
-MENU_SCRIPT = """# Title menu -> notice -> Update.
-WAIT 90
-CONFIRM
-WAIT 5
-"""
 
 
 def sha256(path):
@@ -66,10 +58,10 @@ def game_files(install):
             ("data/x.cnv", "custom-textures/a.png", "player-notes.txt")}
 
 
-def start(binary, install, env, script, language="en"):
+def start(binary, install, env, language="en"):
     return subprocess.Popen(
         [str(install / "daybreak-bin"), "--screen=title", "--title-backdrop=off",
-         "--no-audio", "--language=" + language, "--menu-script=" + str(script),
+         "--no-audio", "--language=" + language,
          "--test-update-key=" + env["TEST_KEY"]],
         cwd=install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env["env"])
 
@@ -130,8 +122,6 @@ def main():
         shutil.copy2(linux, served / linux.name)
         server, _thread, base = http_fixture.start(root=served)
         config = root / "config"
-        script = root / "menu.txt"
-        script.write_text(MENU_SCRIPT)
         child = dict(os.environ, DAYBREAK_UPDATE_URL=base + "/",
                      DAYBREAK_UPDATE_TEST_HTTP="1", XDG_CONFIG_HOME=str(config),
                      SDL_AUDIODRIVER="dummy")
@@ -140,7 +130,7 @@ def main():
         child.pop("DAYBREAK_NO_UPDATE_CHECK", None)
         env = {"env": child, "TEST_KEY": public}
         try:
-            process = start(binary, install, env, script)
+            process = start(binary, install, env)
             text = wait_for(process, config, "relaunched after updating from " + N)
             if "relaunched after updating from " + N not in text:
                 print("update_e2e_test: no relaunch; log:\n" + text[-3000:], file=sys.stderr)
@@ -187,7 +177,7 @@ def main():
             env["env"]["XDG_CONFIG_HOME"] = str(config2)
             install2 = fixtures.make_install(stage, root / "install2", game_dir)
             before2 = game_files(install2)
-            process = start(binary, install2, env, script)
+            process = start(binary, install2, env)
             text = wait_for(process, config2, "[update] failed:", timeout=90)
             process.terminate()
             try:

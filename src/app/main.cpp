@@ -1225,7 +1225,6 @@ static const char* checkStatusName(update::CheckStatus status) {
     switch (status) {
         case update::CheckStatus::UpToDate: return "up to date";
         case update::CheckStatus::Available: return "available";
-        case update::CheckStatus::Skipped: return "skipped";
         case update::CheckStatus::ManualOnly: return "manual only";
         case update::CheckStatus::Failed: return "failed";
     }
@@ -1271,6 +1270,8 @@ static bool updateCheckAllowed(const App& app, std::string* why) {
     return true;
 }
 
+static constexpr const char* kReleasesPage = "https://github.com/Vmarcelo49/daybreak-remake/releases";
+
 static void applyInjectedNotice(App& app) {
     if (app.opts.updateResult.empty() || app.updateHost->notice.active()) return;
     ui::UpdateNotice notice;
@@ -1278,16 +1279,15 @@ static void applyInjectedNotice(App& app) {
     if (value == "available") {
         notice.kind = ui::UpdateNoticeKind::Available;
         notice.version = "9.9.9";
-        notice.notes = "https://github.com/Vmarcelo49/daybreak-remake/releases";
     } else if (value == "manual") {
         notice.kind = ui::UpdateNoticeKind::ManualOnly;
-        notice.notes = "https://github.com/Vmarcelo49/daybreak-remake/releases";
+        notice.notes = kReleasesPage;
     } else if (value == "unavailable") {
         notice.kind = ui::UpdateNoticeKind::Unavailable;
+        notice.notes = kReleasesPage;
     } else if (value == "updated") {
         notice.kind = ui::UpdateNoticeKind::Updated;
         notice.version = "9.9.9";
-        notice.updatedFrom = "9.9.8";
     }
     app.updateHost->notice = notice;
 }
@@ -1312,7 +1312,6 @@ static void startUpdateCheck(App& app) {
         std::printf("[update] check skipped: the installed package manifest has no version\n");
         return;
     }
-    settings.skipVersion = ui::frontendSettings().updateSkipVersion;
     settings.keys = update::releaseKeys();
 #ifdef DAYBREAK_UPDATE_TEST_BUILD
     if (!app.opts.testUpdateKey.empty()) {
@@ -1340,10 +1339,13 @@ static void startUpdateCheck(App& app) {
 
 static void deliverNotice(App& app, ui::Screen* screen) {
     if (!app.updateHost || screen == nullptr) return;
-    if (app.updateHost->notice.active() && !app.updateHost->dismissed) {
-        screen->setUpdateNotice(app.updateHost->notice);
-        app.updateHost->deliveredToTitle = true;
-    }
+    const ui::UpdateNotice& notice = app.updateHost->notice;
+    if (!notice.active()) return;
+    // An update starts by itself once per launch, so a cancelled or failed one leaves the player
+    // to play, and not at all once the Options row is off.
+    if (notice.kind == ui::UpdateNoticeKind::Available &&
+        (app.updateHost->attempted || !ui::frontendSettings().updateCheck)) return;
+    screen->setUpdateNotice(notice);
 }
 
 static void pollUpdateCheck(App& app) {
@@ -1352,13 +1354,6 @@ static void pollUpdateCheck(App& app) {
     // Turning the Options row off while the check runs cancels it.
     if (state->running && !ui::frontendSettings().updateCheck && !state->cancel.load()) {
         state->cancel.store(true);
-    }
-    // Later and Skip hide the notice in the screen; remember it so returning to the title
-    // does not offer the same release again this launch.
-    if (state->deliveredToTitle && !state->dismissed && state->notice.active() &&
-        app.screens.current() == ui::ScreenId::Title && app.screens.screen() != nullptr &&
-        !app.screens.screen()->updateNoticeVisible()) {
-        state->dismissed = true;
     }
     if (!state->finished.load() || state->delivered) return;
     state->delivered = true;
@@ -1373,7 +1368,6 @@ static void pollUpdateCheck(App& app) {
         case update::CheckStatus::Available:
             notice.kind = ui::UpdateNoticeKind::Available;
             notice.version = result.version.toString();
-            notice.notes = result.notes;
             break;
         case update::CheckStatus::ManualOnly:
             notice.kind = ui::UpdateNoticeKind::ManualOnly;
@@ -1385,6 +1379,7 @@ static void pollUpdateCheck(App& app) {
             if (result.error.find("libcurl") != std::string::npos ||
                 result.error.find("HTTP client") != std::string::npos) {
                 notice.kind = ui::UpdateNoticeKind::Unavailable;
+                notice.notes = kReleasesPage;
             }
             break;
         default:
@@ -1397,10 +1392,7 @@ static void pollUpdateCheck(App& app) {
         return;
     }
     state->notice = notice;
-    if (state->dismissed) return;
-    if (app.screens.current() == ui::ScreenId::Title && app.screens.screen() != nullptr) {
-        app.screens.mutableScreen()->setUpdateNotice(notice);
-    }
+    if (app.screens.current() == ui::ScreenId::Title) deliverNotice(app, app.screens.mutableScreen());
 }
 
 static void stopUpdateCheck(App& app) {
@@ -1671,9 +1663,12 @@ bool initScreens(App& app) {
         }
 #if !defined(__EMSCRIPTEN__)
         if (sid == ui::ScreenId::Update) {
+            app.updateHost->attempted = true;
+            std::printf("[menu] scene: update (tick %llu)\n", (unsigned long long)app.logicTicks);
             ui::UpdateLaunch launch;
             launch.root = app.installRoot.string();
-            if (app.opts.updateResult == "progress" || app.opts.updateResult == "verifying" ||
+            if (app.opts.updateResult == "available" || app.opts.updateResult == "progress" ||
+                app.opts.updateResult == "verifying" ||
                 app.opts.updateResult == "installing" ||
                 app.opts.updateResult == "restarting" ||
                 app.opts.updateResult == "failed") {
@@ -2057,7 +2052,6 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv) {
     if (!app->opts.updatedFrom.empty()) {
         ui::UpdateNotice notice;
         notice.kind = ui::UpdateNoticeKind::Updated;
-        notice.updatedFrom = app->opts.updatedFrom;
         update::Version version;
         if (installedVersion(app->installRoot, &version)) notice.version = version.toString();
         app->updateHost->notice = notice;

@@ -110,13 +110,12 @@ fs::path freshRoot(const Context& context, const std::string& name) {
 }
 
 update::CheckResult runCheck(const Context& context, const std::string& scenario,
-                             const std::string& current, const std::string& skip = "") {
+                             const std::string& current) {
     update::CheckSettings settings;
     settings.manifestUrl =
         context.base + "scenarios/" + scenario + "/update-manifest.txt";
     std::string error;
     update::Version::parse(current, &settings.currentVersion, &error);
-    settings.skipVersion = skip;
     settings.keys = context.keys;
     return update::check(settings);
 }
@@ -172,9 +171,6 @@ void testCheck(const Context& context) {
     expect(available.version.toString(), "2.0.0", "the available version");
     check(available.size > 0 && available.sha256.size() == 64 && !available.archive.empty(),
           "the available result carries the archive facts");
-
-    const update::CheckResult skipped = runCheck(context, "skip", "1.0.0", "2.0.0");
-    check(skipped.status == update::CheckStatus::Skipped, "skip_version skips that version");
 
     const update::CheckResult manual = runCheck(context, "manual", "1.0.0");
     check(manual.status == update::CheckStatus::ManualOnly,

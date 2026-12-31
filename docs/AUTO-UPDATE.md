@@ -3,7 +3,7 @@
 The updater is built in steps. **Steps 1–4 are built and tested**: both packages state
 which files they own, the release manifest is generated from the two archives, the owner
 has an offline signing tool, the game has the whole engine — check, download, verify,
-stage, apply, roll back, recover and relaunch — and the title screen now offers an update
+stage, apply, roll back, recover and relaunch — and the title screen now starts an update
 and installs it. The owner's public key is in `src/update/release_keys.h`, so a release
 build compiles; an empty list still fails it.
 
@@ -336,18 +336,21 @@ first appears; no frame waits for it. It never runs when:
 * `DAYBREAK_NO_UPDATE_CHECK=1` is set — CTest sets it for every test and
   `tools/fingerprints.sh` sets it too.
 
-The result waits until the player is on the title screen; no other screen offers an
-update. The notice is a near-opaque banner across the logo, in the existing panel style,
-and it takes the input as soon as it appears (the owner's review: an update must not be
-missable):
+The result waits until the player is on the title screen; nothing else is interrupted.
 
-* **Available** — "Version X.Y.Z is available": **Update**, **Release notes**
-  (`SDL_OpenURL`), **Later** (hidden until the next launch) and **Skip this version**
-  (writes `skip_version`), in two rows. Up or cancel goes back to the title menu; Down at
-  the last title item returns to the notice.
+* **Available** — the title opens the update screen by itself, with no choice to make (the
+  owner's decision, 2026-12-31: online play needs matching versions). It starts **once per
+  launch**: a cancelled or failed update returns to the title and is tried again on the next
+  launch. Turning UPDATES off before the title is reached stops it. There is no "skip this
+  version"; the UPDATES row is the way to stay on a release.
+
+The other notices are a near-opaque banner across the logo. One with a choice takes the input
+as soon as it appears; Up or cancel goes back to the title menu, and Down at the last title item
+returns to it:
+
 * **ManualOnly** — "This update must be downloaded manually" + **Open release page**.
 * **Unavailable** (no libcurl) — "Updates need libcurl" + **Open release page**, once.
-* **Failed**, **UpToDate**, **Skipped**, an untrusted signature — nothing but one log line.
+* **Failed**, **UpToDate**, an untrusted signature — nothing but one log line.
 * After a relaunch, **"Updated to Y"** for that launch, from `--updated-from=`.
 
 The update screen runs the apply on its own worker: **Downloading** (MB done / total and a
@@ -384,13 +387,13 @@ Three CTest suites use them, and skip (77) without the local title art or a disp
   **0** requests. The positive control, a normal title launch, must make exactly one
   manifest and one `.sig` request.
 * `update_e2e_test` — a 0.2.1 install, a signed 0.2.2 release built with the real tools,
-  title → notice → Update → progress → relaunch; the 0.2.2 manifest, the changed package
+  title → progress → relaunch with no input; the 0.2.2 manifest, the changed package
   file, the untouched game files by hash and a clean workspace are asserted, then a
   corrupted archive must fail as "damaged" and leave 0.2.1 intact.
-* `update_screens_test` — real input through the notice (all four choices, back to the
-  menu), Later, Skip writing `skip_version`, Release notes logging instead of opening a
-  browser, and the captures of every notice state and every update-screen phase in English
-  and Japanese under `build/captures/update-*` (not fingerprinted).
+* `update_screens_test` — an available update opening the update screen with no input, a
+  cancelled one returning to a title that does not start it again, the manual notice and its
+  release page (logged, not opened), and the captures of every notice and update-screen phase
+  in English and Japanese under `build/captures/update-*` (not fingerprinted).
 
 They need a display and the local game install; on a machine without either they skip, and
 the same checks are then the documented manual run: build `daybreak_e2e`, run it with

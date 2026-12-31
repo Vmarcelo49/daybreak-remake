@@ -162,6 +162,7 @@ ScreenId UpdateScreen::update(const ScreenInput& in) {
         phase_.load() != static_cast<int>(update::ApplyPhase::Installing)) {
         cancel_.store(true);
         sound_ = 1;
+        if (!worker_.joinable()) return ScreenId::Title;  // a preview has no worker to answer
     }
     return ScreenId::Update;
 }

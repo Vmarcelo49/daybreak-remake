@@ -178,7 +178,7 @@ bool UserSettings::operator==(const UserSettings& other) const {
            shadowRendering == other.shadowRendering &&
            postEffect == other.postEffect &&
            titleBackdrop == other.titleBackdrop &&
-           updateCheck == other.updateCheck && updateSkipVersion == other.updateSkipVersion &&
+           updateCheck == other.updateCheck &&
            volumes.master == other.volumes.master && volumes.music == other.volumes.music &&
            volumes.voice == other.volumes.voice && volumes.sfx == other.volumes.sfx &&
            keyboard == other.keyboard && gamepad == other.gamepad && padGuid == other.padGuid &&
@@ -227,25 +227,6 @@ bool storableTitleBackdrop(const std::string& value) {
 
 bool storablePostEffect(const std::string& value) {
     return value == "off" || value == "on" || value == "soft" || value == "crisp";
-}
-
-bool storableSkipVersion(const std::string& value) {
-    if (value.empty()) return true;
-    int parts = 0;
-    std::size_t start = 0;
-    for (;;) {
-        const std::size_t dot = value.find('.', start);
-        const std::string part =
-            value.substr(start, dot == std::string::npos ? std::string::npos : dot - start);
-        if (part.empty() || part.size() > 9) return false;
-        for (const char character : part) {
-            if (character < '0' || character > '9') return false;
-        }
-        ++parts;
-        if (dot == std::string::npos) break;
-        start = dot + 1;
-    }
-    return parts == 3;
 }
 
 bool parse(const std::string& text, UserSettings& out, std::string& error, LoadReport& report) {
@@ -439,19 +420,13 @@ bool parse(const std::string& text, UserSettings& out, std::string& error, LoadR
                 warn("ignoring unknown key '" + key + "'");
             }
         } else if (section == "update") {
-            // v9's section (issue #100). `check` is the Options row; `skip_version` is
-            // written by the title notice's Skip choice.
+            // v9's section (issue #100). `check` is the Options row; `skip_version` is retired,
+            // and older files still carry it.
             if (key == "check") {
                 const std::optional<bool> on = parseBool(value);
                 if (!on) warn("check: keeping the default (on)");
                 else candidate.updateCheck = *on;
-            } else if (key == "skip_version") {
-                if (value.empty()) candidate.updateSkipVersion.clear();
-                else if (!storableSkipVersion(value))
-                    warn("skip_version: '" + value + "' is not X.Y.Z, skipping nothing");
-                else
-                    candidate.updateSkipVersion = value;
-            } else {
+            } else if (key != "skip_version") {
                 warn("ignoring unknown key '" + key + "'");
             }
         } else if (section == "audio") {
@@ -673,13 +648,8 @@ std::string serialize(const UserSettings& settings) {
         << "\n\n";
 
     out << "[update]\n"
-        << "# Ask GitHub once per launch whether a newer release exists (issue #100).\n"
-        << "check = " << (settings.updateCheck ? "on" : "off") << "\n"
-        << "# A version the player asked not to be offered again; empty skips nothing.\n"
-        << "skip_version = "
-        << (storableSkipVersion(settings.updateSkipVersion) ? settings.updateSkipVersion
-                                                           : std::string())
-        << "\n\n";
+        << "# Ask GitHub once per launch whether a newer release exists, and install it (issue #100).\n"
+        << "check = " << (settings.updateCheck ? "on" : "off") << "\n\n";
 
     out << "[audio]\n"
         << "master = " << settings.volumes.master << "\n"

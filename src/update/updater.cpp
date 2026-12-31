@@ -554,12 +554,6 @@ CheckResult check(const CheckSettings& settings) {
         result.version = manifest.version;
         return result;
     }
-    if (!settings.skipVersion.empty() &&
-        settings.skipVersion == manifest.version.toString()) {
-        result.status = CheckStatus::Skipped;
-        result.version = manifest.version;
-        return result;
-    }
     result.status = CheckStatus::Available;
     result.manifest = manifest;
     result.version = manifest.version;

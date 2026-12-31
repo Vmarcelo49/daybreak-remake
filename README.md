@@ -66,8 +66,10 @@ We'd rather say this plainly than promise too much.
 
 ## Updates
 
-The game asks GitHub once when it starts whether a newer release exists, and the title
-screen tells you when one does. You can turn that off in Options → GENERAL → UPDATES.
+The game asks GitHub once when it starts whether a newer release exists. When there is one, it
+downloads and installs it from the title screen and restarts. Back or Esc cancels the download,
+and the game tries again the next time you open it. You can turn updates off in
+Options → GENERAL → UPDATES; without a connection the game simply starts.
 
 An update replaces only the remake's own files. Your game files, your settings and your
 texture packs stay where they are. If an update fails, the old version keeps working, and

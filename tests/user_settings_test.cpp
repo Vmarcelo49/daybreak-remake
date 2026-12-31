@@ -568,28 +568,27 @@ int main() {
         checkStr("the title backdrop is kept", "stage13", out.titleBackdrop);
         checkInt("the rest of the file applied", 71, out.volumes.master);
         check(out.updateCheck, "update checks default to on");
-        check(out.updateSkipVersion.empty(), "nothing is skipped");
         checkInt("with no warning", 0, report.warnings);
         check(!report.messages.empty() && report.messages[0].find("version 8") != std::string::npos,
               "and the report says which version it migrated from");
         out.updateCheck = false;
-        out.updateSkipVersion = "1.2.3";
         settings::UserSettings back;
         check(parses(settings::serialize(out), back, error),
               "the update settings round-trip: " + error);
         check(!back.updateCheck, "check = off comes back");
-        checkStr("the skipped version comes back", "1.2.3", back.updateSkipVersion);
         check(back == out, "and nothing else moves");
         check(settings::serialize(out).find("check = off") != std::string::npos,
               "serialize writes the row's value");
-        settings::UserSettings bad;
-        settings::LoadReport badReport;
+        check(settings::serialize(out).find("skip_version") == std::string::npos,
+              "the retired skip_version is not written");
+        settings::UserSettings old;
+        settings::LoadReport oldReport;
         check(settings::parse(currentVersionLine() + "[game]\ninstall_dir =\n"
-                              "[update]\nskip_version = 1.2\n", bad, error,
-                              badReport),
-              "a malformed skip_version is a value error, not a rejected file: " + error);
-        check(bad.updateSkipVersion.empty(), "and nothing is skipped");
-        checkInt("with one warning", 1, badReport.warnings);
+                              "[update]\ncheck = off\nskip_version = 1.2.3\n", old, error,
+                              oldReport),
+              "a file that still carries skip_version loads: " + error);
+        check(!old.updateCheck, "with its check row kept");
+        checkInt("and no warning", 0, oldReport.warnings);
     }
 
     // v10 added [render] post, the screen-filter row. A v9 file keeps everything and shows

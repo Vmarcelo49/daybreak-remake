@@ -80,7 +80,8 @@ namespace settings {
 // restores the painting. This is the one key whose default is not "what the older file
 // meant": the product's default changed, and the owner decided that.
 //
-// v9 (issue #100) added [update]: check and skip_version.
+// v9 (issue #100) added [update]: check, and skip_version, which is retired: it is read past
+// and no longer written.
 //
 // v10 added [render] post, the Options screen's screen-filter row (render/post_fx.h). A
 // v9 file is MIGRATED additively and the key takes "off", which is what v9 showed.
@@ -178,10 +179,8 @@ struct UserSettings {
     // (frontend/title_backdrop.h).
     std::string titleBackdrop = "stage03";
     // The updater (issue #100, step 4). `updateCheck` is whether a launch may ask GitHub
-    // once; `updateSkipVersion` is the version the player chose not to be offered again
-    // ("X.Y.Z", empty = nothing skipped). Both are live in frontendSettings().
+    // once and install what it finds. Live in frontendSettings().
     bool        updateCheck = true;
-    std::string updateSkipVersion;
     fnd::audio::Volumes volumes;
     std::array<int, fnd::input::ActionCount> keyboard{};
     std::array<std::array<int, fnd::input::ActionCount>, fnd::input::kMaxPlayers> gamepad{};
@@ -228,10 +227,6 @@ bool storableTitleBackdrop(const std::string& value);
 // --- the screen filter -------------------------------------------------------------
 // The names [render] post accepts, the same list render::postPreset knows.
 bool storablePostEffect(const std::string& value);
-
-// --- the updater (issue #100) ------------------------------------------------------
-// "X.Y.Z" or empty: what [update] skip_version accepts and what serialize() writes back.
-bool storableSkipVersion(const std::string& value);
 
 // --- parse / serialize ------------------------------------------------------------
 // One line of human-readable context per accepted warning and one message per rejection.
