@@ -194,6 +194,10 @@ void testFactoryTable() {
 // Issue #40's skip input: the recovered key set, and the host seam that keeps the opening
 // scene from being built without the engine and backend it reads.
 void testMovieSkip() {
+    std::printf("\nmovie colour (issue #133):\n");
+    const auto redChroma = fnd::movie::chromaTerms(0, 100);
+    checkTrue("Cr raises red and lowers green", redChroma.red > 0 && redChroma.green < 0 && redChroma.blue == 0);
+
     std::printf("\nmovie skip input (FUN_00404ff0 @0x404ff0):\n");
     auto held = [](int sc) { return sc == 40 || sc == 226 || sc == 230; };
     checkInt("three recovered keys", 3, (long long)ui::kMovieSkipScancodeCount);

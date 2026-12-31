@@ -37,6 +37,15 @@ namespace fnd::movie {
 // own engine instance; see frontend/screen_opening.h for why the movie gets its own.
 using AudioPush = std::function<size_t(const int16_t*, size_t)>;
 
+// What a pixel's chroma (already centred on 0) adds to its luma, in pl_mpeg's BT.601 integers with
+// the limited-range gain 255/224 folded in. pl_mpeg subtracts its green term, hence the minus.
+struct ChromaTerms {
+    int red, green, blue;
+};
+inline ChromaTerms chromaTerms(int cb, int cr) {
+    return {(cr * 104597) >> 16, -((cb * 25674 + cr * 53278) >> 16), (cb * 132201) >> 16};
+}
+
 class MoviePlayer {
   public:
     MoviePlayer() = default;

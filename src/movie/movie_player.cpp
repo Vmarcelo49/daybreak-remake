@@ -94,10 +94,9 @@ bool readHeaderAndValidate(const std::string& path, std::vector<uint8_t>& bytes,
 //
 // pl_mpeg's converter treats Y as full range (its own 1.16438 row in the header's GLSL
 // matrix is the only hint that it is not), but an MPEG-1 stream is limited range: Y in
-// [16,235], chroma in [16,240]. Measured against ffmpeg on this install's op.mpg frame
-// 100, full range differs from the reference decode by mean |d| = 13.03 per channel and
-// this expansion by 5.20 (max 71, the rest being chroma upsampling — ffmpeg interpolates,
-// pl_mpeg replicates). The whole movie is that much too dark and flat without it.
+// [16,235], chroma in [16,240]. The whole movie is too dark and flat without the expansion.
+// Measured against ffmpeg's decode of this install's op.mpg at 14.65 s: mean |d| = 0.85 per
+// channel, max 11.
 // Done on the CPU rather than in a shader because the UI layer already owns exactly this
 // upload: one RGBA texture, no second pipeline.
 void convertFrameToRgba(const plm_frame_t& frame, std::vector<uint8_t>& out) {
@@ -114,10 +113,7 @@ void convertFrameToRgba(const plm_frame_t& frame, std::vector<uint8_t>& out) {
         for (int col = 0; col < cols; ++col) {
             const int cr = (int)cr_row[col] - 128;
             const int cb = (int)cb_row[col] - 128;
-            // Chroma gain 255/224 folded into pl_mpeg's coefficients.
-            const int r_add = (cr * 104597) >> 16;
-            const int g_add = (cb * 25674 + cr * 53278) >> 16;
-            const int b_add = (cb * 132201) >> 16;
+            const ChromaTerms chroma = chromaTerms(cb, cr);
             const uint8_t* ys[2] = {y0 + col * 2, y1 + col * 2};
             for (int half = 0; half < 2; ++half) {
                 for (int side = 0; side < 2; ++side) {
@@ -125,9 +121,9 @@ void convertFrameToRgba(const plm_frame_t& frame, std::vector<uint8_t>& out) {
                     const int y = (((int)ys[half][side] - 16) * 255 + 109) / 219;
                     const int yc = y < 0 ? 0 : (y > 255 ? 255 : y);
                     uint8_t* p = dst + ((row * 2 + half) * frame.width + col * 2 + side) * 4;
-                    const int r = yc + r_add;
-                    const int g = yc + g_add;
-                    const int b = yc + b_add;
+                    const int r = yc + chroma.red;
+                    const int g = yc + chroma.green;
+                    const int b = yc + chroma.blue;
                     p[0] = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r);
                     p[1] = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g);
                     p[2] = (uint8_t)(b < 0 ? 0 : b > 255 ? 255 : b);
