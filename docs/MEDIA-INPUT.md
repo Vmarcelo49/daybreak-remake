@@ -27,7 +27,7 @@ transcribed findings. Live provenance is the foundation (`src/audio/*`,
 | BGM bundles | `daybreak05.dat`: 41 entries, `.ogg` + `.sfl` pairs; `.sfl` (136 B) holds loop points |
 | BGM at survey time | single hardcoded `data/bgm/01.ogg` per match via `Mix_Music`; that pre-cutover run failed with `Unrecognized audio format` (historical status, not current SDL3 audio) |
 | Voice/SFX format | `data/voice/entry/%s.wav` WAV PCM; `daybreak07.dat` (178 entries) items/bullets/voice snippets |
-| CNV audio | 16-byte header (channels, reserved==1, rate ∈ {22050,44100,48000}, bits ∈ {8,16}) + raw PCM, from `FUN_00665020`; converter: `tools/asset-tools/cnv_convert.py` |
+| CNV audio | 18-byte `WAVEFORMATEX` (PCM tag, channels ∈ {1,2}, rate ∈ {22050,44100,48000}, bits ∈ {8,16}), u32 byte count, raw PCM at 22, from `FUN_00669540`; converter: `tools/asset-tools/cnv_convert.py` |
 | Mixer model | 32 SFX channels + 1 music; ch 0 = UI, 1–15 = voice, 16–31 = gameplay SFX; option screen has 4 sliders (master/music/voice/SFX) |
 | Load path | temp files everywhere (`write_temp_file`, `extract_to_temp`): SDL_mixer takes file paths, not memory |
 | Movie audio | MP2 stereo 44100 Hz via pl_mpeg; float[−1,1] → S16 stereo chunks drained by `Mix_HookMusic` callback |

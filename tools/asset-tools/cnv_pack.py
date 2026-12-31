@@ -16,14 +16,16 @@ CNV Image Format (17-byte header + pixel data):
     Offset 13 (4 bytes): compressed_size (0 = uncompressed)
     Offset 17: pixel data (BMP pixel data, flipped top-down)
 
-CNV Audio Format (16-byte header + PCM data):
-    Offset 0  (2 bytes): channels
-    Offset 2  (2 bytes): unknown (always 1)
+CNV Audio Format (WAVEFORMATEX, byte count, PCM data; FUN_00669540):
+    Offset 0  (2 bytes): format tag (1, PCM)
+    Offset 2  (2 bytes): channels
     Offset 4  (4 bytes): sample_rate
     Offset 8  (4 bytes): byte_rate
     Offset 12 (2 bytes): block_align
     Offset 14 (2 bytes): bits_per_sample
-    Offset 16: raw PCM data
+    Offset 16 (2 bytes): extra format bytes (0)
+    Offset 18 (4 bytes): PCM byte count
+    Offset 22: raw PCM data
 """
 import os, struct, sys, wave
 
@@ -117,12 +119,14 @@ def wav_to_cnv(wav_data):
 
     # Build CNV
     cnv = bytearray()
+    cnv += struct.pack('<H', 1)              # format tag: PCM
     cnv += struct.pack('<H', channels)       # channels
-    cnv += struct.pack('<H', 1)              # unknown (always 1)
     cnv += struct.pack('<I', sample_rate)    # sample_rate
     cnv += struct.pack('<I', byte_rate)      # byte_rate
     cnv += struct.pack('<H', block_align)    # block_align
     cnv += struct.pack('<H', bits)           # bits_per_sample
+    cnv += struct.pack('<H', 0)              # extra format bytes
+    cnv += struct.pack('<I', len(pcm_data))  # PCM byte count
     cnv += pcm_data                          # raw PCM
 
     return bytes(cnv)

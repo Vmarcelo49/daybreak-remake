@@ -31,12 +31,12 @@ import os, struct, sys, wave, io
 
 def is_audio_cnv(data):
     """Check if .cnv data is audio format."""
-    if len(data) < 16:
+    if len(data) < 22:
         return False
-    channels = struct.unpack_from("<H", data, 0)[0]
+    tag, channels = struct.unpack_from("<HH", data, 0)
     sample_rate = struct.unpack_from("<I", data, 4)[0]
     bits = struct.unpack_from("<H", data, 14)[0]
-    return channels in (1, 2) and sample_rate in (22050, 44100, 48000) and bits in (8, 16)
+    return tag == 1 and channels in (1, 2) and sample_rate in (22050, 44100, 48000) and bits in (8, 16)
 
 def is_image_cnv(data):
     """Check if .cnv data is image format."""
@@ -68,13 +68,13 @@ def is_image_cnv(data):
 
 def convert_audio_cnv(data):
     """Convert audio .cnv to WAV format."""
-    channels = struct.unpack_from("<H", data, 0)[0]
+    channels = struct.unpack_from("<H", data, 2)[0]
     sample_rate = struct.unpack_from("<I", data, 4)[0]
     byte_rate = struct.unpack_from("<I", data, 8)[0]
     block_align = struct.unpack_from("<H", data, 12)[0]
     bits = struct.unpack_from("<H", data, 14)[0]
     
-    pcm = data[16:]
+    pcm = data[22:22 + struct.unpack_from("<I", data, 18)[0]]
     
     wav = bytearray()
     # RIFF header

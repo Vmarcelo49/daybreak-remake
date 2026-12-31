@@ -18,7 +18,8 @@ are implemented; the web build still reports its movie-player stub (see
 One playback device at the game Spec (44100 stereo S16, requested; the bound
 streams resample when hardware disagrees) plus 33 streams bound with
 `SDL_BindAudioStreams`: slot streams 0–31 reproduce the remake's reservation
-(ch 0 UI, 1–15 voice, 16–31 gameplay SFX), stream 33 is the music/movie push
+(ch 0 UI, 1–15 voice, 16–31 gameplay SFX, which the front end gives to its
+system cues, one channel each like `FUN_0064ade0`), stream 33 is the music/movie push
 path. Everything converts once to 44100 stereo S16 on load/push, so stream
 src/dst specs are constant and never depend on which source ran.
 

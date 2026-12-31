@@ -338,8 +338,11 @@ static SDL_AppResult applyFrontendInput(App& state, const ui::ScreenInput& in) {
     }
     const int cue = app->screens.takeSound();
     if (cue >= 0 && cue < 4 && app->menuSounds[cue] >= 0) {
-        app->menuAudio.stop(fnd::audio::kUiChannel);
-        if (app->menuAudio.play(app->menuSounds[cue], fnd::audio::SfxBus::Ui) >= 0)
+        // FUN_0064ade0 gives each system sound a buffer of its own: a cue restarts itself and
+        // rings on over the others. The menu engine has no other use for the SFX channels.
+        const int channel = fnd::audio::kSfxFirst + cue;
+        app->menuAudio.stop(channel);
+        if (app->menuAudio.play(app->menuSounds[cue], fnd::audio::SfxBus::Sfx, {channel}) >= 0)
             ++app->menuSoundPlays[cue];
     }
     // 終了 reaches here: its item returns 0x16, the factory has no such scene, and

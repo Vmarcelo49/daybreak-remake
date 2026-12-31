@@ -119,23 +119,23 @@ inline bool decode_wav_s16(const uint8_t* bytes, size_t size,
     return !out_stereo.empty();
 }
 
-// Decode a CNV audio blob (16-byte header + raw little-endian PCM, the
-// FUN_00665020 path) to mix-ready S16 stereo. Layout mirrors
-// tools/asset-tools/cnv_convert.py: u16 channels @0, u32 rate @4, u16 bits
-// @14, payload @16 — convert_audio_cnv wraps these bytes straight into a WAV,
-// so this decodes the same payload without the temp-file round trip.
+// Decode a CNV audio blob to mix-ready S16 stereo. FUN_00669540 reads an 18-byte
+// WAVEFORMATEX, a u32 byte count and then that many bytes of PCM. Starting any earlier
+// plays the byte count as samples: a loud click in front of every sound.
 inline bool decode_cnv_s16(const uint8_t* bytes, size_t size,
                            std::vector<int16_t>& out_stereo) {
     out_stereo.clear();
-    if (detect_format(bytes, size) != BlobFormat::CnvPcm) return false;
-    int ch = bytes[0] | (bytes[1] << 8);
+    constexpr size_t kHeader = 22;
+    if (detect_format(bytes, size) != BlobFormat::CnvPcm || size <= kHeader) return false;
+    int ch = bytes[2] | (bytes[3] << 8);
     uint32_t rate = static_cast<uint32_t>(bytes[4] | (bytes[5] << 8) |
                                           (bytes[6] << 16) | (bytes[7] << 24));
     int bits = bytes[14] | (bytes[15] << 8);
     size_t bytes_per_frame = static_cast<size_t>(ch) * static_cast<size_t>(bits / 8);
-    size_t payload = size - 16;
-    if (payload == 0 || payload % bytes_per_frame != 0) return false;
-    convert_to_mix_s16(bytes + 16, payload / bytes_per_frame, ch, rate, bits,
+    const size_t payload = static_cast<uint32_t>(bytes[18] | (bytes[19] << 8) | (bytes[20] << 16) |
+                                                 (static_cast<uint32_t>(bytes[21]) << 24));
+    if (payload == 0 || payload > size - kHeader || payload % bytes_per_frame != 0) return false;
+    convert_to_mix_s16(bytes + kHeader, payload / bytes_per_frame, ch, rate, bits,
                        out_stereo);
     return !out_stereo.empty();
 }

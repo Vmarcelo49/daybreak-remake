@@ -48,6 +48,20 @@ int main() {
         CHECK(std::abs(db(engine.music_gain()) + 4.f) < .01f);
         CHECK(engine.bus_gain_applied(SfxBus::Voice) == 1.f);
     }
+    // A CNV's samples start after the WAVEFORMATEX and the byte count: neither is audio.
+    {
+        std::vector<uint8_t> cnv = {1,0, 1,0, 0x44,0xac,0,0, 0x88,0x58,1,0, 2,0, 16,0, 0,0, 4,0,0,0,
+                                    0x10,0, 0x20,0};
+        std::vector<int16_t> pcm;
+        CHECK(decode_cnv_s16(cnv.data(), cnv.size(), pcm));
+        // The mono path goes through float, which may land one step low.
+        CHECK(pcm.size() == 4 && std::abs(pcm[0] - 0x10) <= 1 && std::abs(pcm[2] - 0x20) <= 1);
+        cnv[2] = 2;
+        CHECK(decode_cnv_s16(cnv.data(), cnv.size(), pcm));
+        CHECK(pcm.size() == 2 && pcm[0] == 0x10 && pcm[1] == 0x20);
+        cnv[18] = 8;
+        CHECK(!decode_cnv_s16(cnv.data(), cnv.size(), pcm));  // a count past the end of the file
+    }
     // Spatial-SE adapter: source and listener positions are in world units; the original
     // sets distanceFactor .01, listener rolloff .0002 and buffer min distance 3. DirectSound
     // defines inverse-distance rolloff beyond minimum, so this pins unity at min, half at

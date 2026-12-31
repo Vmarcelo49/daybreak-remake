@@ -23,7 +23,7 @@ enum class BlobFormat {
     Ogg,     // OggS — data/bgm/*.ogg BGM tracks
     Mp3,     // ID3 or frame sync — accepted by the remake's mixer path
     MpegPs,  // 0x000001BA pack start — movie/*.mpg program streams
-    CnvPcm,  // CNV audio header (FUN_00665020 path): raw PCM after 16 bytes
+    CnvPcm,  // WAVEFORMATEX, u32 byte count, raw PCM (FUN_00669540)
 };
 
 // Magic-byte sniff. MP3 detection stays conservative on purpose: bare 0xFF
@@ -42,15 +42,15 @@ inline BlobFormat detect_format(const uint8_t* bytes, size_t size) {
     if (bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0x01 &&
         bytes[3] == 0xBA)
         return BlobFormat::MpegPs;
-    // CNV audio header: channels(1-2), reserved==1, rate in {22050,44100,48000},
+    // CNV audio header: PCM format tag, channels(1-2), rate in {22050,44100,48000},
     // bits in {8,16} — mirrors tools/asset-tools/cnv_convert.py is_audio_cnv.
     if (size >= 16) {
-        uint16_t ch = static_cast<uint16_t>(bytes[0] | (bytes[1] << 8));
-        uint16_t reserved = static_cast<uint16_t>(bytes[2] | (bytes[3] << 8));
+        uint16_t tag = static_cast<uint16_t>(bytes[0] | (bytes[1] << 8));
+        uint16_t ch = static_cast<uint16_t>(bytes[2] | (bytes[3] << 8));
         uint32_t rate = static_cast<uint32_t>(bytes[4] | (bytes[5] << 8) |
                                               (bytes[6] << 16) | (bytes[7] << 24));
         uint16_t bits = static_cast<uint16_t>(bytes[14] | (bytes[15] << 8));
-        if ((ch == 1 || ch == 2) && reserved == 1 &&
+        if (tag == 1 && (ch == 1 || ch == 2) &&
             (rate == 22050 || rate == 44100 || rate == 48000) &&
             (bits == 8 || bits == 16))
             return BlobFormat::CnvPcm;
