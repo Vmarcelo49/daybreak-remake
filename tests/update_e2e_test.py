@@ -13,7 +13,6 @@ that path (update_release_guard_test).
 
     update_e2e_test.py <daybreak_e2e> <source dir> <release_sign>
 """
-import hashlib
 import os
 import shutil
 import subprocess

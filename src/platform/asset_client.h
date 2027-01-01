@@ -66,15 +66,12 @@ public:
     bool waitForStory();
 
     bool running() const { return running_; }
-    bool catalogKnown() const { return !manifest_.version.empty(); }
     bool gateReady() const;
-    bool startupComplete() const { return startup_.complete(); }
     bool failed() const { return failed_; }
     bool matchRequested() const { return matchRequested_; }
     bool matchReady() const { return matchRequested_ && match_.complete(); }
     bool storyRequested() const { return storyRequested_; }
     bool storyReady() const { return storyRequested_ && story_.complete(); }
-    bool cacheAvailable() const { return cacheAvailable_; }
 
     const std::string& error() const { return error_; }
     const WebAssetManifest& manifest() const { return manifest_; }
@@ -110,13 +107,15 @@ private:
     bool              failed_ = false;
     bool              matchRequested_ = false;
     bool              storyRequested_ = false;
+    uint64_t          networkRequests_ = 0;
+    uint64_t          bytesReceived_ = 0;
+#if defined(__EMSCRIPTEN__)
     bool              cacheAvailable_ = false;
     bool              dirty_ = false;
     std::size_t       inflight_ = 0;
     std::size_t       completedSinceSync_ = 0;
-    uint64_t          networkRequests_ = 0;
-    uint64_t          bytesReceived_ = 0;
     int               lastReportedPercent_ = -1;
+#endif
 };
 
 // Shorthand, like assetSource(): every call site wants the process-wide client.

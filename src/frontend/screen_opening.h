@@ -117,7 +117,7 @@ inline bool movieSkipHeld(HeldFn&& held) {
 
 class OpeningScreen final : public Screen {
   public:
-    OpeningScreen(SpriteRenderer& batch, fnd::input::Backend& input, MovieAudio& audio,
+    OpeningScreen(fnd::input::Backend& input, MovieAudio& audio,
                   std::string path, ScreenId own = ScreenId::Opening, ScreenId next = ScreenId::Title);
     ScreenId update(const ScreenInput& in) override;
     void draw(SpriteRenderer& batch) const override;
@@ -131,7 +131,6 @@ class OpeningScreen final : public Screen {
     const std::string& error() const { return error_; }
 
   private:
-    SpriteRenderer& batch_;
     fnd::input::Backend& input_;
     MovieAudio& audio_;
     std::string path_;
@@ -148,7 +147,7 @@ class OpeningScreen final : public Screen {
     std::string error_;
 };
 
-std::unique_ptr<Screen> makeOpeningScreen(SpriteRenderer& batch, fnd::input::Backend& input,
+std::unique_ptr<Screen> makeOpeningScreen(fnd::input::Backend& input,
                                           MovieAudio& audio, std::string path, std::string& error,
                                           ScreenId own = ScreenId::Opening, ScreenId next = ScreenId::Title);
 

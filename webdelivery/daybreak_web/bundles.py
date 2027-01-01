@@ -45,7 +45,6 @@ BUNDLE_PRECEDENCE: tuple[str, ...] = (
 ENTRY_SIZE = 268
 FILENAME_BYTES = 260
 LENGTH_OFFSET = 260
-OFFSET_OFFSET = 264
 
 
 class BundleError(Exception):

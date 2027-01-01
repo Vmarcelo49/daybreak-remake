@@ -202,7 +202,6 @@ public:
     // then converted to mix spec like everything else; MP3 ships nowhere in
     // the game data, so no second decoder is carried for it.
     SfxHandle load_ogg(const uint8_t* bytes, size_t size);
-    void clear_bank();
     void clear_music();
 
     // Fire a loaded buffer. req.channel >= 0 plays exactly there (returns -1
@@ -215,16 +214,12 @@ public:
     // Stop every channel of one bus (the pause/leave seam: one call instead of a
     // 16..31 loop). One-shots do not resume — a stopped cue is cut, never queued.
     void stop_bus(SfxBus bus);
-    void stop_all_sfx();
-    bool channel_busy(int channel) const;
 
     // Observability for tests and the future --audio-test wiring.
     size_t music_queued_frames() const;
-    size_t sfx_queued_frames(int channel) const;
     float music_gain() const;                 // last applied music-stream gain
     float bus_gain_applied(SfxBus bus) const;  // last applied per-bus gain
     const Volumes& volumes() const { return volumes_; }
-    size_t bank_size() const;
 
 private:
     int claim_channel(SfxBus bus, int requested);

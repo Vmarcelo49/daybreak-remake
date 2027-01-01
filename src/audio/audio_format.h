@@ -125,26 +125,6 @@ inline int16_t float_to_s16(float v) {
     return static_cast<int16_t>(v * 32767.0f);
 }
 
-// How many bytes a stream callback consuming `want` bytes takes from a queue
-// of `count` chunks with a read offset into the head chunk. Pure so the drain
-// accounting tests without a device; the SDL3 callback itself just memcpys.
-inline size_t drain_bytes(const size_t* chunk_sizes, size_t count,
-                          size_t head_offset, size_t want) {
-    size_t total = 0;
-    for (size_t i = 0; i < count; ++i) total += chunk_sizes[i];
-    if (head_offset >= total) return 0;
-    size_t avail = total - head_offset;
-    return want < avail ? want : avail;
-}
-
-// Mixer-style 0..128 volume to linear gain. Out-of-range inputs clamp because
-// the option sliders feed this from config.dat and must never invert phase.
-inline float volume_gain(int volume_0_128) {
-    if (volume_0_128 < 0) volume_0_128 = 0;
-    if (volume_0_128 > 128) volume_0_128 = 128;
-    return static_cast<float>(volume_0_128) / 128.0f;
-}
-
 struct SflLoop {
     bool     valid = false;
     uint32_t startSample = 0;  // loop start, in file-rate samples

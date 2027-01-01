@@ -27,7 +27,7 @@ CNV Audio Format (WAVEFORMATEX, byte count, PCM data; FUN_00669540):
     Offset 18 (4 bytes): PCM byte count
     Offset 22: raw PCM data
 """
-import os, struct, sys, wave
+import os, struct, sys
 
 def bmp_to_cnv(bmp_data):
     """Convert BMP file data to CNV image format."""
@@ -35,7 +35,6 @@ def bmp_to_cnv(bmp_data):
         return None
 
     # Parse BMP header
-    dib_header_size = struct.unpack_from("<I", bmp_data, 14)[0]
     width = struct.unpack_from("<i", bmp_data, 18)[0]
     height = struct.unpack_from("<i", bmp_data, 22)[0]
     bpp = struct.unpack_from("<H", bmp_data, 28)[0]

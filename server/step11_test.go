@@ -146,13 +146,6 @@ func s11RelayBindRequest(game byte, clientID uint32, code string, role byte, sec
 	return out
 }
 
-func s11Error(answer []byte) failure {
-	if len(answer) < 3 || answer[0] != answerPrefix || answer[1] != kindError {
-		return 0
-	}
-	return failure(answer[2])
-}
-
 func s11RelayAnswer(t *testing.T, answer []byte) (state byte, token [relayTokenSize]byte) {
 	t.Helper()
 	if len(answer) != 3+relayTokenSize || answer[0] != answerPrefix || answer[1] != kindRelayAnswer {
@@ -170,13 +163,6 @@ func s11ParseRelay(t *testing.T, packet []byte) relayPacket {
 		t.Fatalf("relay packet did not parse: %v", packet)
 	}
 	return parsed
-}
-
-func s11ExpectError(t *testing.T, answer []byte, want failure, what string) {
-	t.Helper()
-	if got := s11Error(answer); got != want {
-		t.Fatalf("%s: got %v, want error %d", what, answer, want)
-	}
 }
 
 func TestStep11HostMetadataGameAndWire(t *testing.T) {

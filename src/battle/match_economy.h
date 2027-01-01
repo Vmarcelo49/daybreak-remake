@@ -85,8 +85,6 @@ using game::kMatchFighterCount;
 // The battle's legal participant count. ONE pair of bounds: Match::reset and
 // TargetLocks::reset clamp the configured count to it, and the fighter-indexed flat
 // arrays are sized by kMatchFighterCount.
-inline constexpr int    kMinFighters  = 2;
-inline constexpr int    kMaxFighters  = kMatchFighterCount;
 inline constexpr float  kBalloonPerKo = 20.0f;
 inline constexpr float  kBalloonLimit = 100.0f;
 inline constexpr int    kBalloonSizeMin  = 40;   // FUN_0040acb0 @0x40af60-0x40afe2
@@ -197,7 +195,7 @@ inline int koIncrementPercent(int overkillHp, bool reactionBonus, bool shot) {
 enum class RoundEnd : int { None = 0, Burst = 1, Timeout = 2 };
 
 // The reference's trace prefix (scenes.cpp:706-719). The *LogLine helpers below
-// return the bare message; lines written through MatchEconomy::logFile() carry
+// return the bare message; lines written through MatchEconomy::setLogFile() carry
 // the prefix, so a trace diffed against the DX9 console matches byte for byte.
 inline constexpr const char* kTracePrefix = "[daybreak] ";
 
@@ -296,7 +294,6 @@ public:
     // the +0x04 and FUN_00635d40 reads it to name the round's winner — so the key zeroes both
     // sides and the HUD's corners read 0 immediately. The credit popup (hud+0x78e0/+0x78e8)
     // and the eased `balloonDisplay` value are NOT touched, matching the two raw stores.
-    void reset_balloons() { m_balloon[0] = 0.0f; m_balloon[1] = 0.0f; }
     // The animated value the original's own % readout formats (FUN_006430f0 eases
     // hud+0x78f0 toward the real value by 0.5 per frame; the KO'd side therefore
     // visibly inflates over ~42 frames).
@@ -340,7 +337,6 @@ public:
     const MatchRng& rng() const { return m_rng; }
     void   set_rng_seed(uint64_t seed) { m_rng.set_state(seed); }
 
-    std::FILE* logFile() const { return m_log; }
     void setLogFile(std::FILE* f) { m_log = f; }
 
 private:

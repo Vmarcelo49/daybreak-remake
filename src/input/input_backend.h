@@ -70,8 +70,6 @@ class Backend {
     const PlayerState& player(int index) const;
     DeviceType device(int index) const;
     int gamepad_player(int32_t instanceId) const;
-    bool any_just_pressed(Action action) const;
-    bool any_down(Action action) const;
 
     // Raw keyboard state, by SDL_Scancode — the one read outside the Action map. The front
     // end's opening movie is skipped by the keys the ORIGINAL tests directly on its

@@ -69,7 +69,6 @@
 #endif
 #ifdef DAYBREAK_ONLINE
 #include <chrono>
-#include <thread>
 
 #include "frontend/screen_online.h"
 #include "net/session.h"
@@ -971,6 +970,7 @@ static void requestWebStoryGroup() {
     std::printf("[delivery] story group requested\n");
 }
 
+#if defined(__EMSCRIPTEN__)
 // Issue #4 (web delivery): the same request for a standalone recipe. `--stage=`,
 // `--character=`/`--enemy=` and `--match` go straight to the battle with no VS
 // transition to hook, so the dependency set comes from the arguments instead — the
@@ -1025,6 +1025,7 @@ static bool requestWebStandaloneGroup(App& app) {
     requestWebMatchGroup(app.opts.stage, slots, weaponIds);
     return client.matchRequested();
 }
+#endif
 
 static bool enterFrontendBattle(App& app) {
     // Direct --screen=vsintro/battle gets a usable two-fighter default.
@@ -1171,7 +1172,6 @@ static bool enterFrontendBattle(App& app) {
     app.liveFx.clear();
     app.fxCatalog.clear();
     for (int& slot : app.fxAttach) slot = -1;
-    for (float& sec : app.fxAttachSeconds) sec = 0.f;
     app.fxNextInstance = 1;
     app.fxTally = game::FxCardTally{};
     app.fxBadEffect = app.fxShotCards = 0;

@@ -49,7 +49,6 @@ public:
     // While suspended nothing plays and the voice channels are free. BGM is the pause's own.
     void suspend();
     void resume() { suspended_ = false; }
-    bool suspended() const { return suspended_; }
 
     // Stops the match's voices and one-shots, so nothing rings into the next screen.
     void end_match();

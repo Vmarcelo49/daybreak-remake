@@ -55,9 +55,9 @@ void MovieAudio::close() {
     openOk_ = false;
 }
 
-OpeningScreen::OpeningScreen(SpriteRenderer& batch, fnd::input::Backend& input,
+OpeningScreen::OpeningScreen(fnd::input::Backend& input,
                              MovieAudio& audio, std::string path, ScreenId own, ScreenId next)
-    : batch_(batch), input_(input), audio_(audio), path_(std::move(path)), own_(own), next_(next) {}
+    : input_(input), audio_(audio), path_(std::move(path)), own_(own), next_(next) {}
 
 bool OpeningScreen::takeBgmRequest() {
     const bool pending = bgmPending_;
@@ -173,14 +173,14 @@ void OpeningScreen::draw(SpriteRenderer& batch) const {
                        UiColor{1.f, 1.f, 1.f, 1.f});
 }
 
-std::unique_ptr<Screen> makeOpeningScreen(SpriteRenderer& batch, fnd::input::Backend& input,
+std::unique_ptr<Screen> makeOpeningScreen(fnd::input::Backend& input,
                                           MovieAudio& audio, std::string path,
                                           std::string& error, ScreenId own, ScreenId next) {
     // An unopenable movie is not a construct failure: the scene is built, reports it from
     // inside its own first update and leaves for the title (the original's scene is built
     // the same way, and FUN_0065c080's own failure just leaves the stream closed).
     (void)error;
-    return std::make_unique<OpeningScreen>(batch, input, audio, std::move(path), own, next);
+    return std::make_unique<OpeningScreen>(input, audio, std::move(path), own, next);
 }
 
 }  // namespace ui

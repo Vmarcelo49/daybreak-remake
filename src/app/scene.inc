@@ -9,8 +9,6 @@
 // Loads one character spec (base/name[:costume]) into the scene, returning the
 // first appended model index. Shared by --character, --enemy and versus P2 so
 // the three spellings cannot drift apart.
-static bool resolveFighterWeapon(const std::string& charDir, const std::string& explicitSpec,
-                                 std::string& meshSpec, int& itemId);
 static size_t appendCharacter(xm::Scene& scene, const std::string& spec,
                              const xm::SceneOptions& sopt, const std::string& weaponSpec = {}) {
     std::string s;
@@ -54,13 +52,6 @@ static size_t propRig(const xm::Scene& scene, size_t prop) {
     return scene.models.size();
 }
 
-// Forward declaration: defined beside loadWeaponDefinition below, used by the
-// scene assembly here so a fighter without an explicit weapon still gears up.
-static void attachFighterWeapon(xm::Scene& scene, const std::string& label,
-                                const std::string& charSpec,
-                                const std::string& weaponSpec, size_t ownerRig,
-                                const xm::SceneOptions& sopt);
-
 xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = nullptr) {
     xm::SceneOptions sopt;
     sopt.resolveTextures = !o.noTextures;
@@ -85,7 +76,7 @@ xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = n
                 if (character >= scene.models.size()) throw std::runtime_error("battle fighter rig is missing");
                 attachFighterWeapon(scene, "fighter " + std::to_string(i),
                                     o.battleCharacters[i], o.battleWeapons[i],
-                                    character, sopt);
+                                    character);
             }
             scene.source = o.stage;
             return scene;
@@ -93,13 +84,13 @@ xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = n
         appendCharacter(scene, o.character, sopt, o.weapon);
         {
             const size_t p1 = firstCharacter(scene, 0);
-            attachFighterWeapon(scene, "P1", o.character, o.weapon, p1, sopt);
+            attachFighterWeapon(scene, "P1", o.character, o.weapon, p1);
         }
         if (enemyBegin) *enemyBegin = scene.models.size();
         appendCharacter(scene, o.enemy, sopt, o.enemyWeapon);
         {
             const size_t p2 = firstCharacter(scene, enemyBegin ? *enemyBegin : 0);
-            attachFighterWeapon(scene, "P2", o.enemy, o.enemyWeapon, p2, sopt);
+            attachFighterWeapon(scene, "P2", o.enemy, o.enemyWeapon, p2);
         }
         scene.source = o.stage;
     } else if (!o.stage.empty() || !o.character.empty()) {
@@ -118,14 +109,14 @@ xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = n
                 // character up the way every match path does: the same item-slot resolution and
                 // the same per-prop attachment (attachFighterWeapon). An empty --weapon means
                 // the character's slot-0 legal weapon, e.g. item 001 for Rena 0.
-                attachFighterWeapon(scene, "browser", o.character, o.weapon, ownerRig, sopt);
+                attachFighterWeapon(scene, "browser", o.character, o.weapon, ownerRig);
             } else if (!o.weapon.empty()) {
                 std::string wspec;
                 int slot = 0;
                 splitSuffix(o.weapon, wspec, slot);
                 const xm::Model* rig = ownerRig < scene.models.size() ? &scene.models[ownerRig].model
                                                                       : nullptr;
-                xm::Scene w = xm::loadWeapon(wspec, slot, rig, sopt);
+                xm::Scene w = xm::loadWeapon(wspec, slot, rig);
                 for (xm::SceneModel& sm : w.models) {
                     sm.ownerRig = ownerRig;
                     scene.models.push_back(std::move(sm));
@@ -136,7 +127,7 @@ xm::Scene loadScene(const Options& o, std::string& error, size_t* enemyBegin = n
         std::string spec;
         int slot = 0;
         splitSuffix(o.weapon, spec, slot);
-        scene = xm::loadWeapon(spec, slot, nullptr, sopt);
+        scene = xm::loadWeapon(spec, slot, nullptr);
     } else if (!o.effect.empty()) {
         xm::SceneModel sm;
         sm.model = xm::loadFile(o.effect);
@@ -480,7 +471,7 @@ static bool resolveFighterWeapon(const std::string& charDir,
 // Returns the number of props loaded; an item whose every slot is empty loads none and
 // is still armed (its move table, bullets and damage come from the id).
 static int attachItemProps(xm::Scene& scene, const gameplay::WeaponDefinition& item,
-                           size_t ownerRig, const xm::SceneOptions& sopt) {
+                           size_t ownerRig) {
     int loaded = 0;
     for (int prop = 0; prop < item.slotCount; ++prop) {
         const gameplay::WeaponSlot& slot = item.slots[prop];
@@ -489,7 +480,7 @@ static int attachItemProps(xm::Scene& scene, const gameplay::WeaponDefinition& i
         // Appending a prop may reallocate scene.models; reacquire the owner's rig
         // for each FUN_00433eb0 attachment slot rather than retaining a stale pointer.
         const xm::Model* rig = ownerRig < scene.models.size() ? &scene.models[ownerRig].model : nullptr;
-        xm::Scene w = xm::loadWeapon(path, 0, rig, sopt, prop);
+        xm::Scene w = xm::loadWeapon(path, 0, rig, prop);
         if (w.models.empty()) {
             // A named attachment that will not load leaves the fighter armed but visually
             // unarmed for that prop; say so rather than dropping it silently.
@@ -514,8 +505,7 @@ static int attachItemProps(xm::Scene& scene, const gameplay::WeaponDefinition& i
 // guess which fighter a weapon belongs to.
 static void attachFighterWeapon(xm::Scene& scene, const std::string& label,
                                 const std::string& charSpec,
-                                const std::string& weaponSpec, size_t ownerRig,
-                                const xm::SceneOptions& sopt) {
+                                const std::string& weaponSpec, size_t ownerRig) {
     const int character =
         gameplay::characterIndexForDir(charDirForSpec(charSpec));
     // resolveFighterWeapon handles an empty spec (the character's slot-0 legal weapon) and
@@ -541,7 +531,7 @@ static void attachFighterWeapon(xm::Scene& scene, const std::string& label,
     // executor binds a prop id per slot and clears it at the throw thresholds, which is
     // what the draw gate reads.
     const auto item = loadItemDefinition(itemId);
-    const int props = item ? attachItemProps(scene, *item, ownerRig, sopt) : 0;
+    const int props = item ? attachItemProps(scene, *item, ownerRig) : 0;
     if (props == 0) {
         // Parsed, and no slot ships a mesh: NOT a failure. The fighter is armed with the
         // item — its move table, bullets and damage are bound by the id — and the original
@@ -644,7 +634,6 @@ static bool loadCharacterMoves(App& app, int fighter, const std::string& rigSour
     std::string parent, base;
     splitRigDir(rigSource, parent, base);
     const int character = gameplay::characterIndexForDir(base);
-    moves->set_character_index(character);
     if (expectedId > 0 && moves->weapon_id() != expectedId) {
         if (hard) {
             error = "fighter " + std::to_string(fighter) + ": " + path +

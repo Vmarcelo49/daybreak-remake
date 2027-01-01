@@ -141,7 +141,7 @@ void MoviePlayer::close() {
     plm_ = nullptr;
     push_ = nullptr;
     open_ = ended_ = false;
-    decodeTime_ = frameTime_ = 0.0;
+    frameTime_ = 0.0;
     width_ = height_ = 0;
     frameRate_ = duration_ = 0.0;
     audioFrames_ = framesDecoded_ = framesPresented_ = 0;
@@ -203,7 +203,6 @@ void MoviePlayer::update(double dt) {
     // burst: the decoder catches up at its own rate, one frame per tick at worst.
     if (dt > kMaxStepSeconds) dt = kMaxStepSeconds;
     plm_decode(plm, dt);
-    decodeTime_ = plm_get_time(plm);
     if (plm_has_ended(plm)) ended_ = true;
 }
 

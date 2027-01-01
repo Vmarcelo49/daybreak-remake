@@ -33,21 +33,6 @@ inline DeviceSpec to_device_spec(const Spec& s) {
     return d;
 }
 
-// Interleave L/R float planes into one S16 stereo chunk (MP2 path: pl_mpeg
-// yields 1152-sample frames). Returns bytes appended; clamps via
-// float_to_s16 so hot samples click instead of wrapping.
-inline size_t interleave_lr_s16(const float* left, const float* right,
-                                size_t count, int16_t* out_stereo) {
-    if ((!left && !right) || !out_stereo) return 0;
-    for (size_t i = 0; i < count; ++i) {
-        float l = left ? left[i] : 0.0f;
-        float r = right ? right[i] : 0.0f;
-        out_stereo[i * 2] = float_to_s16(l);
-        out_stereo[i * 2 + 1] = float_to_s16(r);
-    }
-    return count * 2 * sizeof(int16_t);
-}
-
 // Web unlock rule: SDL3 on Emscripten suspends the AudioContext until a
 // gesture. The backend must call gate.unlock() from the first
 // pointer/key event (SDL_EVENT_FINGER/PAD/key down) before pushing; pushes

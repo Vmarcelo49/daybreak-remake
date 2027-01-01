@@ -35,11 +35,9 @@ src/dst specs are constant and never depend on which source ran.
   gate; pushes and `play` calls while gated are dropped and never queued, so
   BGM starts on the first gesture instead of arriving as one late burst.
 - **Bank.** `load_*` copies go in; playback streams already-pushed PCM, so
-  callers can free their buffers immediately. Handles recycle through a free
-  list; `clear_bank` invalidates all handles (in-flight streams drain
-  already-pushed bytes safely).
+  callers can free their buffers immediately.
 - **Lazy reclaim.** A slot whose stream drained (`queued == 0`) reads as free
-  on the next `play`/`channel_busy`, so callers never poll. A `stop` clears
+  on the next `play`, so callers never poll. A `stop` clears
   the stream and the flag together.
 
 ## Decoder seam (BGM streaming + MP3 — out of scope)
@@ -94,8 +92,8 @@ What remains decoder-side:
   prints one informational line, once per load, for a sheet that is present but
   unusable, so a corrupt install is diagnosable without looking like a fault.
   `tests/bgm_loop_test` pins all three outcomes device-free.
-- Movie audio: MP2 frames → `interleave_lr_s16` (already in `audio_sdl3.h`) →
-  `push_music_s16` — waiting on the video decision, not on audio.
+- Movie audio: `src/movie/movie_player.cpp` converts MP2 frames to S16 and hands them
+  to `push_music_s16`.
 
 No engine change is needed for any of these; they are new callers of the two
 push paths, not a new backend.

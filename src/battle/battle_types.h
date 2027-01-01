@@ -76,12 +76,6 @@ inline constexpr Rgb packRgb(std::uint8_t r, std::uint8_t g, std::uint8_t b,
            (static_cast<Rgb>(g) << 8) | static_cast<Rgb>(b);
 }
 
-// D3DCOLOR_ARGB(a, r, g, b) — alpha first, unlike packRgb.
-inline constexpr Rgb packArgb(std::uint8_t a, std::uint8_t r, std::uint8_t g,
-                              std::uint8_t b) {
-    return packRgb(r, g, b, a);
-}
-
 inline constexpr std::uint8_t rgbR(Rgb c) {
     return static_cast<std::uint8_t>((c >> 16) & 0xffu);
 }
@@ -90,10 +84,6 @@ inline constexpr std::uint8_t rgbG(Rgb c) {
 }
 inline constexpr std::uint8_t rgbB(Rgb c) {
     return static_cast<std::uint8_t>(c & 0xffu);
-}
-
-inline constexpr std::uint8_t rgbA(Rgb c) {
-    return static_cast<std::uint8_t>((c >> 24) & 0xffu);
 }
 
 // The HUD's caption and aura colour per mode. The colours follow the wiki's mode captures;
@@ -120,17 +110,6 @@ enum class ShotTier : std::uint8_t {
 };
 
 struct CombatStats { int kos = 0, deaths = 0, damageDealt = 0, damageTaken = 0; };
-
-// The debug overlay's hit volumes for one fighter.
-struct HitboxDebug {
-    glm::vec3 anchors[2]{};
-    float     anchorRadius = 0.f;
-    bool      attacking    = false;
-    glm::vec3 attackCenter{};
-    glm::vec3 attackEnd{};
-    bool      capsule = false;
-    float     attackRadius = 0.f;
-};
 
 // What one tick did, for the trace, the flow and the effect queue.
 struct BattleFrame {

@@ -30,7 +30,7 @@ Filename encoding:
   with Shift-JIS strings works correctly. On Linux/Wine, we need to
   handle encoding carefully.
 """
-import os, struct, sys, shutil
+import os, struct, sys
 
 def decode_entry_table(data):
     """XOR-decode the entry table with evolving key."""
@@ -49,7 +49,7 @@ def decode_file_data(data, file_offset):
     return bytes(b ^ key for b in data)
 
 def safe_filename(raw_bytes):
-    """Convert filename bytes to a filesystem-safe string.
+    r"""Convert filename bytes to a filesystem-safe string.
     
     Filenames in .dat are Shift-JIS encoded. Try Shift-JIS first,
     then CP932 (Windows Japanese), then ASCII with replacement.

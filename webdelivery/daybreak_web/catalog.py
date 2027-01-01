@@ -28,7 +28,6 @@ import gzip
 import hashlib
 import json
 import os
-import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -432,14 +431,3 @@ def match_manifest(catalog: dict, stage: str, slots: Sequence[str],
     if weapons:
         label += ":" + ",".join(weapons)
     return label, ids
-
-
-def copy_client_tree(source: Path, destination: Path) -> list[str]:
-    """Copy the built web client next to the catalog (used by the Dockerfile)."""
-    destination.mkdir(parents=True, exist_ok=True)
-    copied = []
-    for path in sorted(Path(source).iterdir()):
-        if path.is_file() and path.suffix in (".js", ".wasm", ".html", ".data", ".css"):
-            shutil.copy2(path, destination / path.name)
-            copied.append(path.name)
-    return copied

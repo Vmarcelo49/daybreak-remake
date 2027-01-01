@@ -28,7 +28,6 @@ from __future__ import annotations
 import gzip
 import http.client
 import json
-import os
 import shutil
 import struct
 import sys

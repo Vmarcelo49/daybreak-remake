@@ -61,7 +61,6 @@ public:
     explicit UnlockGate(UnlockState initial) : state_(initial) {}
     bool ready() const { return state_ == UnlockState::Unlocked; }
     void unlock() { state_ = UnlockState::Unlocked; }
-    void reset_web() { state_ = UnlockState::Gated; }
 
 private:
     UnlockState state_;

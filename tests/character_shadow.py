@@ -172,10 +172,6 @@ def main():
         # that fails is a failure here rather than a silently skipped third of the suite.
         run_demo(demo, install, stage_off, args + ["--no-shadows"], cwd)
         run_demo(demo, install, stage_on, args + ["--shadows"], cwd)
-        with open(stage_off, "rb") as f:
-            stage_off_bytes = f.read()
-        with open(stage_on, "rb") as f:
-            stage_on_bytes = f.read()
         moved = 0
         _, _, a = read_ppm(stage_off)
         b = read_ppm(stage_on)[2]

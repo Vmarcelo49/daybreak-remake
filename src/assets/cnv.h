@@ -51,11 +51,7 @@ struct CnvImage {
     bool                 fromPack = false;
 
     bool empty() const { return rgba.empty(); }
-    size_t sizeBytes() const { return rgba.size(); }
 };
-
-// Structural test; returns false for the audio flavour and for anything malformed.
-bool isCnvImage(const void* data, size_t size);
 
 // Decodes an uncompressed CNV image. Throws std::runtime_error with a specific
 // reason (not an image / compressed / truncated / dimensions disagree).
@@ -97,13 +93,11 @@ public:
 
     int resolved() const { return resolved_; }
     int missed() const { return missed_; }
-    const std::vector<std::string>& missedNames() const { return missedNames_; }
 
 private:
     std::string directory_;
     ReadFn      read_;
     mutable std::unordered_map<std::string, std::unique_ptr<CnvImage>> cache_;
-    mutable std::vector<std::string> missedNames_;
     mutable int resolved_ = 0, missed_ = 0;
 };
 
@@ -151,11 +145,6 @@ bool cnvHeaderLooksLikeImage(const uint8_t* d, size_t n, uint32_t& w, uint32_t& 
 }
 
 }  // namespace detail
-
-bool isCnvImage(const void* data, size_t size) {
-    uint32_t w, h, payload;
-    return detail::cnvHeaderLooksLikeImage((const uint8_t*)data, size, w, h, payload);
-}
 
 CnvImage decodeCnvImage(const void* data, size_t size) {
     const uint8_t* d = (const uint8_t*)data;
@@ -338,7 +327,6 @@ const CnvImage* TextureCache::get(const std::string& rawName) const {
     }
 
     ++missed_;
-    missedNames_.push_back(rawName);
     cache_.emplace(rawName, nullptr);
     return nullptr;
 }

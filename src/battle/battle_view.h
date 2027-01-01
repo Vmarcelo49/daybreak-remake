@@ -41,7 +41,6 @@ public:
     virtual int hp() const = 0;
     virtual int max_hp() const = 0;
     virtual int stamina() const = 0;
-    virtual int charge_gauge() const = 0;
     virtual const CombatStats& stats() const = 0;
 
     // Animation and action.
@@ -50,10 +49,7 @@ public:
     virtual bool anim_fallback() const = 0;
     virtual bool anim_no_selector() const = 0;
     virtual int phase_elapsed() const = 0;
-    virtual int attack_move_id() const = 0;
-    virtual int shot_move_id() const = 0;
     virtual int action_camera() const = 0;
-    virtual HitboxDebug hitbox_debug() const = 0;
 
     // Magazines.
     virtual int main_whole() const = 0;
@@ -63,7 +59,6 @@ public:
     virtual float charge_frac() const = 0;
     virtual float charge_hold_frac() const = 0;
     virtual ShotTier charge_tier() const = 0;
-    virtual ShotTier last_shot_tier() const = 0;
 
     // Hypermode and aura.
     virtual Hypermode hypermode() const = 0;
@@ -178,7 +173,6 @@ public:
     virtual int locked_target(int fighter) const = 0;
     virtual int aim_target(int fighter) const = 0;
     virtual int lock_pulse(int fighter) const = 0;
-    virtual bool ai_enabled(int fighter) const = 0;
 
     virtual void for_each_shot(const std::function<void(const ShotView&)>& visit) const = 0;
     virtual void for_each_spark(const std::function<void(const SparkView&)>& visit) const = 0;

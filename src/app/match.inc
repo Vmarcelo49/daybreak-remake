@@ -57,8 +57,6 @@ static float matchAlphaFor(const App& app, bool capturing) {
 }
 
 
-static void buildMatchRoster(App& app);
-
 // --local-players' synthetic pads (see input/synthetic_pad.h): a controller with no
 // attached device takes the deterministic pattern for THIS tick, applied after the device
 // sample so a real pad always wins. Per tick and not per render on purpose — through the
@@ -426,11 +424,6 @@ static void buildFxAssets(App& app) {
         char rel[32];
         std::snprintf(rel, sizeof(rel), "/aura/%02d.x", slot);
         app.fxAttach[slot] = addFxCard(app, dataDir + rel);
-        if (app.fxAttach[slot] >= 0) {
-            const xm::Model& m = app.scene.models[(size_t)app.fxAttach[slot]].model;
-            if (!m.anims.empty() && m.ticksPerSecond > 0.f)
-                app.fxAttachSeconds[slot] = m.anims[0].duration / m.ticksPerSecond;
-        }
     }
     std::printf("fx assets    : %d effect descriptor(s), 7 attachment model(s)\n", loaded);
 }
@@ -574,18 +567,6 @@ static bool spawnEffect(App& app, game::EffectEventQueue& queue, int effectId,
     const float portRate = static_cast<float>(gameplay::FixedStep::tickRate);
     const float ttl = (float)app.fxCatalog.lifetime_ticks(effectId, portRate) / portRate;
     queue.pushSpawn(app.fxNextInstance++, at, entry->asset, ttl, direction);
-    return true;
-}
-
-// One attachment-model card (FUN_00633ca0's table) at a world point, with the model's
-// own animation as its lifetime. Attachment slots are not descriptor ids: the original
-// draws them on the fighter's matrices (FUN_004205e0), so they have no entry in
-// data/effect/ and no manager instance.
-static bool spawnAttachment(App& app, game::EffectEventQueue& queue, int slot,
-                            const glm::vec3& at) {
-    if (slot < 0 || slot >= game::kAuraSlots || app.fxAttach[slot] < 0) return false;
-    const float ttl = app.fxAttachSeconds[slot] > 0.f ? app.fxAttachSeconds[slot] : 0.1f;
-    queue.pushSpawn(app.fxNextInstance++, at, app.fxAttach[slot], ttl);
     return true;
 }
 

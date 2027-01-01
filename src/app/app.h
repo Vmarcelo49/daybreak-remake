@@ -416,7 +416,6 @@ struct App {
     // the three muzzle flashes (slots 0/1/5), the blue hit (2) and the burning aura (3).
     game::EffectCatalog fxCatalog;
     int  fxAttach[game::kAuraSlots] = {-1, -1, -1, -1, -1, -1, -1};
-    float fxAttachSeconds[game::kAuraSlots] = {};
     // Issue #32: the in-flight shot's own model, [fighter][chargeLevel-1]. The path is the
     // 260-byte model block of that level's data/bullet/<weaponId>/<type>.dat, resolved by
     // bindShotModels() once the scene is loaded; -1 when the level has no bullet file or

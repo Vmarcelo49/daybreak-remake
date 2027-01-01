@@ -23,7 +23,6 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
 import update_e2e_fixtures as fixtures  # noqa: E402
-import update_no_network_test as no_network  # noqa: E402
 
 SKIP = 77
 CAPTURES = Path(__file__).resolve().parent.parent / "build" / "captures"

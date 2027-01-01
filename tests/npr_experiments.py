@@ -196,14 +196,6 @@ def patch_spread(frame):
     return (hi - lo) if hi >= lo else 0.0
 
 
-def patch_darkest(frame):
-    """The darkest character pixel in the frame: where the lowest band lands."""
-    lo = 256.0
-    for _, p in character_pixels(frame):
-        lo = min(lo, luminance(p))
-    return lo if lo <= 255.0 else 0.0
-
-
 def mean_rgb(pixels):
     if not pixels:
         return (0.0, 0.0, 0.0)

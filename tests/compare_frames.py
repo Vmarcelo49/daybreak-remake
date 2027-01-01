@@ -29,7 +29,6 @@ recorded in the plan, made from these numbers.
 
 import argparse
 import os
-import struct
 import subprocess
 import sys
 import tempfile

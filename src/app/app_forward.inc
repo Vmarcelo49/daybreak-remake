@@ -48,8 +48,8 @@ static bool loadWeaponDefinition(App& app, int fighter, int itemId, std::string&
 static std::string charDirForSpec(const std::string& spec);
 static bool readItemMesh(int itemId, std::string& mesh);
 static bool resolveFighterWeapon(const std::string& charDir, const std::string& explicitSpec, std::string& meshSpec, int& itemId);
-static int attachItemProps(xm::Scene& scene, const gameplay::WeaponDefinition& item, size_t ownerRig, const xm::SceneOptions& sopt);
-static void attachFighterWeapon(xm::Scene& scene, const std::string& label, const std::string& charSpec, const std::string& weaponSpec, size_t ownerRig, const xm::SceneOptions& sopt);
+static int attachItemProps(xm::Scene& scene, const gameplay::WeaponDefinition& item, size_t ownerRig);
+static void attachFighterWeapon(xm::Scene& scene, const std::string& label, const std::string& charSpec, const std::string& weaponSpec, size_t ownerRig);
 static void splitRigDir(const std::string& rigSource, std::string& parent, std::string& base);
 static std::string movesPathForRig(const std::string& rigSource);
 static std::string movesPathForSlot(const std::string& rigSource, int slot);
@@ -73,7 +73,6 @@ static void bindShotModels(App& app);
 static void bindAnimationMaterials(App& app);
 static void updateFxCards(App& app, game::EffectEventQueue& q, uint64_t& events, float dt);
 static bool spawnEffect(App& app, game::EffectEventQueue& queue, int effectId, const glm::vec3& at, const glm::vec3& direction );
-static bool spawnAttachment(App& app, game::EffectEventQueue& queue, int slot, const glm::vec3& at);
 static void placeFxCards(App& app);
 static void printFxSummary(const App& app);
 static void sampleHudFill(gameplay::HudFighterValues& out, const game::FighterView& f, const fnd::input::PlayerState* input);
@@ -104,7 +103,9 @@ static bool runInputTest(App& app);
 static void playFrontendMusic(App& app, ui::ScreenId id);
 static void playMenuTrack(App& app, const char* path);
 static void requestWebMatchGroup(const std::string& stageDir, const std::vector<std::string>& slots, const std::vector<int>& weaponIds);
+#if defined(__EMSCRIPTEN__)
 static bool requestWebStandaloneGroup(App& app);
+#endif
 static bool enterFrontendBattle(App& app);
 static bool initScreens(App& app);
 static bool hasAsset(const Options& o);

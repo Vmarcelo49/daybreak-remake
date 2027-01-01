@@ -16,10 +16,8 @@
 
 #include "audio/audio_sdl3.h"
 
-// Single-header OGG Vorbis decoder, public domain. The implementation lives
-// in this TU only (STB_VORBIS_IMPLEMENTATION once); the header side stays in
-// audio_engine.h's load_ogg.
-#define STB_VORBIS_IMPLEMENTATION
+// Single-file OGG Vorbis decoder, public domain, compiled in this TU only. Callers
+// reach it through audio_engine.h's load_ogg.
 #include "stb_vorbis.c"
 
 namespace fnd::audio {
@@ -101,7 +99,6 @@ struct Sdl3Engine::Impl {
     bool slot_busy[kMaxSfxChannels] = {};
     std::vector<int16_t> spatialScratch[kMaxSfxChannels];
     std::vector<std::vector<int16_t>> bank;
-    std::vector<int> free_handles;
     float music_gain = 1.0f;
     float ui_gain = 1.0f, voice_gain = 1.0f, sfx_gain = 1.0f;
 };
@@ -211,12 +208,6 @@ SfxHandle Sdl3Engine::load_pcm_s16(const int16_t* stereo_frames, size_t frame_co
     if (!stereo_frames || frame_count == 0) return kInvalidSfx;
     Impl& im = *impl_;
     std::vector<int16_t> buf(stereo_frames, stereo_frames + frame_count * 2);
-    if (!im.free_handles.empty()) {
-        int h = im.free_handles.back();
-        im.free_handles.pop_back();
-        im.bank[static_cast<size_t>(h)] = std::move(buf);
-        return h;
-    }
     im.bank.push_back(std::move(buf));
     return static_cast<SfxHandle>(im.bank.size() - 1);
 }
@@ -274,12 +265,6 @@ bool decode_ogg_s16(const uint8_t* bytes, size_t size, DecodedOgg& out) {
 
 void Sdl3Engine::clear_music() {
     if (is_open()) SDL_ClearAudioStream(impl_->music);
-}
-
-void Sdl3Engine::clear_bank() {
-    Impl& im = *impl_;
-    im.bank.clear();
-    im.free_handles.clear();
 }
 
 int Sdl3Engine::claim_channel(SfxBus bus, int requested) {
@@ -347,32 +332,9 @@ void Sdl3Engine::stop_bus(SfxBus bus) {
     for (int c = first; c <= last; ++c) stop(c);
 }
 
-void Sdl3Engine::stop_all_sfx() {
-    if (!is_open()) return;
-    for (int i = 0; i < kMaxSfxChannels; ++i) stop(i);
-}
-
-bool Sdl3Engine::channel_busy(int channel) const {
-    if (channel < 0 || channel >= kMaxSfxChannels || !is_open()) return false;
-    const Impl& im = *impl_;
-    if (!im.slot_busy[channel]) return false;
-    // Same lazy reclaim as play(): drained means free.
-    if (SDL_GetAudioStreamQueued(im.slot[channel]) == 0) {
-        const_cast<Impl&>(im).slot_busy[channel] = false;
-        return false;
-    }
-    return true;
-}
-
 size_t Sdl3Engine::music_queued_frames() const {
     if (!is_open()) return 0;
     return static_cast<size_t>(SDL_GetAudioStreamQueued(impl_->music)) /
-           static_cast<size_t>(kMixFrameBytes);
-}
-
-size_t Sdl3Engine::sfx_queued_frames(int channel) const {
-    if (channel < 0 || channel >= kMaxSfxChannels || !is_open()) return 0;
-    return static_cast<size_t>(SDL_GetAudioStreamQueued(impl_->slot[channel])) /
            static_cast<size_t>(kMixFrameBytes);
 }
 
@@ -387,7 +349,5 @@ float Sdl3Engine::bus_gain_applied(SfxBus bus) const {
     }
     return 1.0f;
 }
-
-size_t Sdl3Engine::bank_size() const { return impl_->bank.size(); }
 
 }  // namespace fnd::audio

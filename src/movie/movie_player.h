@@ -69,7 +69,6 @@ class MoviePlayer {
     // what is presented.
     void update(double dt);
 
-    bool playing() const { return open_ && !ended_; }
     // The recovered exit condition (FUN_00405250 @0x405250): the stream ended on its own.
     bool finished() const { return open_ && ended_; }
     const std::string& error() const { return error_; }
@@ -78,7 +77,6 @@ class MoviePlayer {
 
     int width() const { return width_; }
     int height() const { return height_; }
-    double frameRate() const { return frameRate_; }
     double duration() const { return duration_; }
 
     // RGBA8, top-down, `width() * height() * 4` bytes; empty before the first frame.
@@ -87,8 +85,6 @@ class MoviePlayer {
     // The presented frame's own timestamp — pl_mpeg drives it from the sequence header's
     // frame rate, because the container's PTS is ignored (pl_mpeg README, "Limitations").
     double frameTime() const { return frameTime_; }
-    // The decoder's playback clock after the last update, for the sync readout.
-    double decodeTime() const { return decodeTime_; }
 
     uint64_t framesDecoded() const { return framesDecoded_; }
     uint64_t framesPresented() const { return framesPresented_; }
@@ -104,7 +100,7 @@ class MoviePlayer {
 
     int width_ = 0, height_ = 0;
     double frameRate_ = 0.0, duration_ = 0.0;
-    double decodeTime_ = 0.0, frameTime_ = 0.0;
+    double frameTime_ = 0.0;
     uint64_t audioFrames_ = 0;            // PCM frames the decoder produced
     uint64_t framesDecoded_ = 0;
     uint64_t framesPresented_ = 0;

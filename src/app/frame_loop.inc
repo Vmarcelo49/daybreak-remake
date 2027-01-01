@@ -1175,7 +1175,7 @@ static SDL_AppResult appEvent(App* app, SDL_Event* event) {
     return SDL_APP_CONTINUE;
 }
 
-static void appQuit(App* app, SDL_AppResult result) {
+static void appQuit(App* app, [[maybe_unused]] SDL_AppResult result) {
     if (!app) return;
 #if defined(_WIN32)
     if (result == SDL_APP_FAILURE && !app->opts.headless) {

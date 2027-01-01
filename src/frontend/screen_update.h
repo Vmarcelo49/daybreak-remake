@@ -60,7 +60,6 @@ public:
 
     // Test seams: the state the screen is showing, without a device.
     bool failed() const { return failed_; }
-    bool relaunchReady() const { return relaunchReady_; }
     UpdateFailureReason failure() const { return failure_; }
     int choice() const { return choice_; }
 

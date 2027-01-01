@@ -30,9 +30,4 @@ bool readExeStringTable(const std::string& exePath, uint32_t tableVa,
 bool readExeBytes(const std::string& exePath, uint32_t va, size_t count,
                   std::vector<uint8_t>& out, std::string& error);
 
-// Maps a virtual address in a PE32 image to a file offset, without reading the whole image.
-// False when the address is in no section.
-bool peVaToFileOffset(const std::string& exePath, uint32_t va, uint64_t& offset,
-                      std::string& error);
-
 }  // namespace fnd::assets

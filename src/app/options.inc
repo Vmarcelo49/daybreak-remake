@@ -25,13 +25,6 @@ void splitSuffix(const std::string& spec, std::string& path, int& value) {
     path = spec.substr(0, colon);
 }
 
-// Forward declarations: defined beside loadWeaponDefinition below, used by the
-// scene assembly above so a fighter without an explicit weapon still gears up.
-static std::string charDirForSpec(const std::string& spec);
-static bool resolveFighterWeapon(const std::string& charDir,
-                                 const std::string& explicitSpec, std::string& meshSpec,
-                                 int& itemId);
-
 void usage() {
     std::fprintf(stderr,
         "usage: daybreak [<model.x> | --model=<file.x> | --stage=<dir> |\n"

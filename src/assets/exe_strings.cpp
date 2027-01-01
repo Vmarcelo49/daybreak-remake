@@ -110,13 +110,6 @@ bool readExeBytes(const std::string& exePath, uint32_t va, size_t count,
     return true;
 }
 
-bool peVaToFileOffset(const std::string& exePath, uint32_t va, uint64_t& offset,
-                      std::string& error) {
-    PeImage image;
-    if (!image.load(exePath, error)) return false;
-    return image.offsetOf(va, offset, error);
-}
-
 bool readExeStringTable(const std::string& exePath, uint32_t tableVa,
                         std::vector<std::string>& out, std::string& error, int limit) {
     out.clear();

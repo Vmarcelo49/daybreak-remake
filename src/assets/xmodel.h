@@ -189,7 +189,6 @@ struct LoadStats {
     int meshesWithVertexColors = 0;
     bool hadDeclData = false, hadVertexDuplication = false, hadEffectInstance = false;
     double convertMs = 0.0, parseMs = 0.0;  // binary -> text, then text -> Model
-    std::string toString() const;
 };
 
 struct LoadOptions {
@@ -213,8 +212,6 @@ struct Model {
     LoadStats            stats;
 
     int findFrame(const std::string& n) const;
-    int findAnim(const std::string& n) const;
-    int findMesh(const std::string& n) const;
 
     // Sample one animation (nullptr = bind pose) at `seconds` -> world matrix per frame.
     void evalPose(const AnimSet* anim, float seconds, bool loop,
@@ -254,18 +251,7 @@ public:
     }
     const Model* model() const { return model_; }
 
-    void  setTrackAnimationSet(int track, int animIndex);   // -1 clears the track
-    int   trackAnimationSet(int track) const;
-    void  setTrackEnable(int track, bool on);
-    bool  trackEnable(int track) const;
-    void  setTrackWeight(int track, float w);               // clamped to [0,1]
-    float trackWeight(int track) const;
-    void  setTrackSpeed(int track, float s);
-    float trackSpeed(int track) const;
-    void  setTrackPosition(int track, double seconds);
-    double trackPosition(int track) const;
-    void  setTrackLoop(int track, bool loop);
-    bool  trackLoop(int track) const;
+    void setTrackPosition(int track, double seconds);
 
     bool setAnimation(int animIndex, bool loop = true);     // convenience: track 0 only
 
@@ -276,7 +262,6 @@ public:
     bool setAnimationBothTracks(int animIndex, bool loop = true);
 
     void   advanceTime(float dt);                           // seconds, already scaled
-    double time() const;                                    // longest active track time
 
     // Blended pose for the current time. Frames no enabled track touches stay at bind pose.
     void evalWorld(std::vector<glm::mat4>& worldOut) const;
@@ -292,9 +277,7 @@ private:
         float  speed  = 1.f;
         double time   = 0.0;
     };
-    // Every track off, unweighted and rewound. anim/loop/speed deliberately survive:
-    // setTrackEnable() can re-enable a track whose set was assigned earlier, and
-    // setAnimation() must not silently retarget it.
+    // Every track off, unweighted and rewound.
     void resetTracks() {
         for (Track& t : tracks_) {
             t.enable = false;
@@ -1844,8 +1827,6 @@ void composeWorld(const std::vector<Frame>& frames, const std::vector<glm::vec3>
 // Model
 // ---------------------------------------------------------------------------------------
 int Model::findFrame(const std::string& n) const { return detail::findByName(frames, n); }
-int Model::findAnim(const std::string& n) const { return detail::findByName(anims, n); }
-int Model::findMesh(const std::string& n) const { return detail::findByName(meshes, n); }
 
 void Model::evalPose(const AnimSet* a, float seconds, bool loop,
                      std::vector<glm::mat4>& world) const {
@@ -1895,47 +1876,8 @@ size_t Model::paletteSize() const {
 // ---------------------------------------------------------------------------------------
 // Controller
 // ---------------------------------------------------------------------------------------
-void Controller::setTrackAnimationSet(int t, int animIndex) {
-    if (Track* tr = track(t)) tr->anim = animIndex;
-}
-int Controller::trackAnimationSet(int t) const {
-    const Track* tr = track(t);
-    return tr ? tr->anim : -1;
-}
-void Controller::setTrackEnable(int t, bool on) {
-    if (Track* tr = track(t)) tr->enable = on;
-}
-bool Controller::trackEnable(int t) const {
-    const Track* tr = track(t);
-    return tr && tr->enable;
-}
-void Controller::setTrackWeight(int t, float w) {
-    if (Track* tr = track(t)) tr->weight = glm::clamp(w, 0.f, 1.f);
-}
-float Controller::trackWeight(int t) const {
-    const Track* tr = track(t);
-    return tr ? tr->weight : 0.f;
-}
-void Controller::setTrackSpeed(int t, float s) {
-    if (Track* tr = track(t)) tr->speed = s;
-}
-float Controller::trackSpeed(int t) const {
-    const Track* tr = track(t);
-    return tr ? tr->speed : 1.f;
-}
 void Controller::setTrackPosition(int t, double seconds) {
     if (Track* tr = track(t)) tr->time = seconds;
-}
-double Controller::trackPosition(int t) const {
-    const Track* tr = track(t);
-    return tr ? tr->time : 0.0;
-}
-void Controller::setTrackLoop(int t, bool loop) {
-    if (Track* tr = track(t)) tr->loop = loop;
-}
-bool Controller::trackLoop(int t) const {
-    const Track* tr = track(t);
-    return tr && tr->loop;
 }
 
 bool Controller::setAnimation(int animIndex, bool loop) {
@@ -1960,13 +1902,6 @@ void Controller::advanceTime(float dt) {
         t.time += (double)dt * (double)t.speed;
         if (t.time < 0.0) t.time = 0.0;
     }
-}
-
-double Controller::time() const {
-    double best = 0.0;
-    for (const Track& t : tracks_)
-        if (t.enable && t.anim >= 0) best = std::max(best, t.time);
-    return best;
 }
 
 void Controller::evalLocal(std::vector<glm::vec3>& pos, std::vector<glm::quat>& rot,
@@ -2038,20 +1973,6 @@ void Controller::evalWorld(std::vector<glm::mat4>& world) const {
         return;
     }
     detail::composeWorld(model_->frames, T, R, S, world);
-}
-
-std::string LoadStats::toString() const {
-    char buf[512];
-    std::snprintf(buf, sizeof buf,
-        "%s: %d frames, %d meshes, %d materials, %d anim sets, %d channels "
-        "(rot %d / pos %d / scale %d / mat %d), %d verts, %d tris, %d submeshes, "
-        "%d skin bones, max influences %d, dropped %d, %d colour meshes%s%s%s",
-        encoding.c_str(), frames, meshes, materials, animSets, channels,
-        rotKeys, posKeys, scaleKeys, matrixKeys, vertices, triangles, submeshes,
-        skinBones, maxInfluencesSeen, droppedInfluences, meshesWithVertexColors,
-        hadDeclData ? ", DeclData" : "", hadVertexDuplication ? ", VertexDuplicationIndices" : "",
-        hadEffectInstance ? ", EffectInstance" : "");
-    return buf;
 }
 
 // ---------------------------------------------------------------------------------------

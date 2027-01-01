@@ -27,7 +27,7 @@ Filename encoding:
     Filenames in .dat use Shift-JIS (Japanese Windows encoding).
     This script handles both ASCII and Shift-JIS filenames correctly.
 """
-import os, struct, sys, wave, io
+import os, struct, sys
 
 def is_audio_cnv(data):
     """Check if .cnv data is audio format."""

@@ -19,7 +19,6 @@ void CharacterMoves::release() noexcept {
     m_moves.clear();
     m_count    = 0;
     m_weaponId = 0;
-    m_characterIndex = -1;
     m_animationSetCount = 0;
     for (int i = 0; i < kMaxAnimationSets; ++i) {
         m_animationSetTransitionDuration[i] = 0;
@@ -171,16 +170,6 @@ const CharacterMove* CharacterMoves::find(int moveId) const {
     for (int i = 0; i < m_count; ++i)
         if (m_moves[i].id == moveId) return &m_moves[i];
     return nullptr;
-}
-
-int CharacterMoves::cancel_threshold(int moveId) const {
-    const CharacterMove* m = find(moveId);
-    return m ? m->cancelThreshold : 0;
-}
-
-int CharacterMoves::first_set_index(int moveId) const {
-    const CharacterMove* m = find(moveId);
-    return m ? m->first_set_index() : -1;
 }
 
 int CharacterMoves::animation_set_phase_gate(int setIndex) const {

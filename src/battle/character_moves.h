@@ -34,13 +34,6 @@ struct MovePhase {
     static constexpr int kMaxPhaseEntries = 24;
     MoveEntry entries[kMaxPhaseEntries]{};
     int       entryCount = 0;
-    const MoveEntry* record_at(int elapsed) const {
-        if (!entryCount) return nullptr;
-        int index = 0;
-        while (index + 1 < entryCount && entries[index + 1].activeFrame <= elapsed)
-            ++index;
-        return &entries[index];
-    }
 };
 
 struct CharacterMove {
@@ -52,18 +45,6 @@ struct CharacterMove {
     // in one move, so 8 holds everything shipped with headroom.
     static constexpr int kMaxSections = 8;
     MovePhase phases[kMaxSections]{};
-
-    // The set the original binds when it starts this move: the FIRST phase's index
-    // (FUN_00421100 binds phase 0 to both tracks; FUN_00421240 rebinds it to track 1
-    // on a move change). -1 when the move has no phases.
-    int first_set_index() const {
-        return sectionCount > 0 ? phases[0].setIndex : -1;
-    }
-    // Every phase's set index in order, e.g. move 20 → [13, 14, 15] (issue #26 anchor).
-    int phase_set_index(int phase) const {
-        if (phase < 0 || phase >= sectionCount) return -1;
-        return phases[phase].setIndex;
-    }
 };
 
 class CharacterMoves {
@@ -75,10 +56,6 @@ public:
 
     bool parse(const uint8_t* bytes, size_t size, std::string& error);
     bool valid() const { return m_loaded; }
-    // The NN.dat body carries an item id but no roster id; the asset loader supplies
-    // the character directory so class callbacks stay bound to a verified combo.
-    void set_character_index(int index) { m_characterIndex = index; }
-    int  character_index() const { return m_characterIndex; }
 
     int  count() const { return m_count; }
     const CharacterMove* find(int moveId) const;
@@ -100,35 +77,15 @@ public:
     // first seeds an eligible class blend; the second gates elapsed-count advance.
     int  animation_set_transition_duration(int setIndex) const;
     int  animation_set_phase_gate(int setIndex) const;
-    int  cancel_threshold(int moveId) const; // row+4; not a frame count
-    // First-phase set index for a move, or -1 when the move is absent or phaseless —
-    // the value FUN_00421100 binds (issue #26: move 20 → 13, move 10 → 1).
-    int  first_set_index(int moveId) const;
 
     static constexpr int kMaxMoves = 512;
     static constexpr int kMaxAnimationSets = 512;
-
-    // Replace one row's phase-0 record list with a single caller-supplied record, so a test
-    // can drive the real contact path with a record shape the shipped file may not put in
-    // that row. Deliberately narrow: only phase 0, only one entry, and it is a no-op for a
-    // move the table does not carry. Production code never calls this — the melee and
-    // projectile paths read the parsed rows.
-    bool install_move_phase0_record(int moveId, const MoveEntry& record) {
-        // Same lookup the readers use, so the two can never disagree about which row an id
-        // names; the const_cast is the one place this table hands out a mutable row.
-        CharacterMove* move = const_cast<CharacterMove*>(find(moveId));
-        if (!move || move->sectionCount < 1) return false;
-        move->phases[0].entries[0] = record;
-        move->phases[0].entryCount = 1;
-        return true;
-    }
 
 private:
     void release() noexcept;
     std::vector<CharacterMove> m_moves;
     int           m_count = 0;
     int           m_weaponId = 0;   // header dword 3 (file offset 0x114)
-    int           m_characterIndex = -1;  // supplied by the directory-based asset loader
     int           m_animationSetCount = 0;
     int           m_animationSetTransitionDuration[kMaxAnimationSets]{};
     int           m_animationSetPhaseGate[kMaxAnimationSets]{};

@@ -41,7 +41,6 @@ struct Combo {
         char path[100];
         std::snprintf(path,sizeof path,"data/%s/%02d.dat",gameplay::kCharacterDirs[character],slot);
         if (!source.read(path,bytes) || !moves.parse(bytes.data(),bytes.size(),error)) return false;
-        moves.set_character_index(character);
         const int item = gameplay::kWeaponIds[character][slot];
         if (moves.weapon_id() != item) { error = "NN.dat/item mismatch"; return false; }
         std::snprintf(path,sizeof path,"data/item/%03d.dat",item);

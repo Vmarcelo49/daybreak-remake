@@ -375,7 +375,7 @@ std::vector<SheetLabel> parseSheetLabels(const std::string& text, std::string& e
     std::istringstream lines(text);
     std::string line;
     int number = 0;
-    const auto trim = [](std::string s) {
+    const auto trim = [](const std::string& s) {
         const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
         return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
     };

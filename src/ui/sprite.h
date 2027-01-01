@@ -302,7 +302,6 @@ public:
     // The pushed batch, read-only. The quads are host-side until render(), so a test with
     // no device can assert what a screen actually pushed (issue #47's overlay policy:
     // no opaque full-canvas quad over the scene). Nothing in the runtime reads this.
-    const std::vector<UiQuad>& quadList() const { return quads_; }
 
     // One vertex region AND one uniform slot per render() call (issue #56). A frame that
     // composes more passes than this on ONE renderer wraps round-robin and the first pass

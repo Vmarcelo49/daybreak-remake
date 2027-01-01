@@ -129,7 +129,6 @@ public:
     }
 
     int count() const { return m_count; }
-    const EffectEntry& entry_at(int type) const { return m_entries[(size_t)type]; }
 
 private:
     std::array<EffectEntry, kEffectSlots> m_entries{};

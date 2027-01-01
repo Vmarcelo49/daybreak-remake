@@ -68,42 +68,42 @@ struct ScreenEntry {
 };
 // Not constexpr: scene 0x00's entry reads the host seams above.
 const ScreenEntry kScreens[] = {
-    {ScreenId::Opening, [](SpriteRenderer& batch, FrontendState&, std::string& error) {
+    {ScreenId::Opening, [](SpriteRenderer&, FrontendState&, std::string& error) {
          if (!gOpeningInput || !gOpeningAudio) {
              error = "the opening scene needs its audio engine and input backend";
              return std::unique_ptr<Screen>{};
          }
-         return makeOpeningScreen(batch, *gOpeningInput, *gOpeningAudio, gOpeningMovie,
+         return makeOpeningScreen(*gOpeningInput, *gOpeningAudio, gOpeningMovie,
                                   error);
      }},
     {ScreenId::Title, [](SpriteRenderer& batch, FrontendState& state, std::string& error) {
          state.story.active = false;
          return makeTitleScreen(batch,state,error);
      }},
-    {ScreenId::Prologue, [](SpriteRenderer& batch, FrontendState&, std::string& error) {
+    {ScreenId::Prologue, [](SpriteRenderer&, FrontendState&, std::string& error) {
          if (!gOpeningInput || !gOpeningAudio) {
              error = "the prologue needs its audio engine and input backend";
              return std::unique_ptr<Screen>{};
          }
-         return makeOpeningScreen(batch, *gOpeningInput, *gOpeningAudio, "movie/prologue.mpg", error,
+         return makeOpeningScreen(*gOpeningInput, *gOpeningAudio, "movie/prologue.mpg", error,
                                   ScreenId::Prologue, ScreenId::StoryTeam);
      }},
     {ScreenId::StoryTeam, &makeStoryTeamScreen},
-    {ScreenId::StoryEnding, [](SpriteRenderer& batch, FrontendState& state, std::string& error) {
+    {ScreenId::StoryEnding, [](SpriteRenderer&, FrontendState& state, std::string& error) {
          if (!gOpeningInput || !gOpeningAudio) {
              error = "the ending needs its audio engine and input backend";
              return std::unique_ptr<Screen>{};
          }
-         return makeOpeningScreen(batch, *gOpeningInput, *gOpeningAudio, state.story.endingMovie, error,
+         return makeOpeningScreen(*gOpeningInput, *gOpeningAudio, state.story.endingMovie, error,
                                   ScreenId::StoryEnding, ScreenId::StaffRoll);
      }},
-    {ScreenId::StaffRoll, [](SpriteRenderer& batch, FrontendState& state, std::string& error) {
+    {ScreenId::StaffRoll, [](SpriteRenderer&, FrontendState& state, std::string& error) {
          if (!gOpeningInput || !gOpeningAudio) {
              error = "the staff roll needs its audio engine and input backend";
              return std::unique_ptr<Screen>{};
          }
          // FUN_0040dde0: DAT_006cfbc6 is the team file, and team 1 has its own roll.
-         return makeOpeningScreen(batch, *gOpeningInput, *gOpeningAudio,
+         return makeOpeningScreen(*gOpeningInput, *gOpeningAudio,
                                   state.story.team == 1 ? "movie/staffroll2.mpg" : "movie/staffroll.mpg",
                                   error, ScreenId::StaffRoll, ScreenId::Title);
      }},

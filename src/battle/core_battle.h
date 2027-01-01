@@ -25,17 +25,13 @@ public:
     int hp() const override { return m_hp; }
     int max_hp() const override { return 100; }
     int stamina() const override { return m_gauge / 10; }
-    int charge_gauge() const override { return m_gauge; }
     const game::CombatStats& stats() const override { return m_stats; }
     int anim_set_index() const override { return m_animation.lowerSet; }
     const char* anim_set_name() const override { return nullptr; }
     bool anim_fallback() const override { return false; }
     bool anim_no_selector() const override { return false; }
     int phase_elapsed() const override { return m_frame; }
-    int attack_move_id() const override { return m_row >= 300 && m_row < 400 ? m_row : -1; }
-    int shot_move_id() const override { return m_row >= 400 && m_row < 500 ? m_row : -1; }
     int action_camera() const override { return m_actionCamera; }
-    game::HitboxDebug hitbox_debug() const override { return {}; }
     int main_whole() const override { return m_magazines[0].rounds; }
     float main_frac() const override { return m_magazines[0].fill; }
     bool reload_ok() const override { return true; }
@@ -44,7 +40,6 @@ public:
     // The product draws one strip; the second stage shows on it once the first is full.
     float charge_hold_frac() const override { return m_magazines[1].followup > 0.f ? m_magazines[1].followup : m_magazines[1].charge; }
     game::ShotTier charge_tier() const override;
-    game::ShotTier last_shot_tier() const override { return game::ShotTier::Tap; }
     game::Hypermode hypermode() const override;
     float hyper_gauge() const override { return m_special.fraction; }
     bool hyper_active() const override { return m_special.active; }
@@ -145,7 +140,6 @@ public:
     int cpu_command(int fighter, float& pulse) const override;
     int round_ticks_left() const override;
     game::BattleResultNotice result_notice() const override;
-    bool ai_enabled(int) const override { return true; }
     bool camera_pose(int fighter, game::CameraPoseView& out) const override;
     void for_each_shot(const std::function<void(const game::ShotView&)>& visit) const override;
     void for_each_spark(const std::function<void(const game::SparkView&)>&) const override {}

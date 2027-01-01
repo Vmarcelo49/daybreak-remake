@@ -229,18 +229,6 @@ int Backend::gamepad_player(int32_t instanceId) const {
     return -1;
 }
 
-bool Backend::any_just_pressed(Action action) const {
-    for (int i = 0; i < kMaxPlayers; ++i)
-        if (players_[i].just_pressed[action]) return true;
-    return false;
-}
-
-bool Backend::any_down(Action action) const {
-    for (int i = 0; i < kMaxPlayers; ++i)
-        if (players_[i].down[action]) return true;
-    return false;
-}
-
 int Backend::claim_slot(DeviceType device, const std::string& guid) {
     std::array<bool, kMaxPlayers> occupied{};
     for (int i = 0; i < kMaxPlayers; ++i) occupied[i] = devices_[i] != DeviceType::None;

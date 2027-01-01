@@ -167,9 +167,6 @@ bool parseBulletParameter(const uint8_t* bytes, size_t size, int status,
 // with two (their third slot is the sentinel 0). This is the original's own table, read
 // from the selection data rather than inferred from mesh names — an entry exists only
 // because ids.dat maps that character to that item id.
-struct RosterWeapon {
-    int itemId;
-};
 inline constexpr int kCharacterCount = 16;
 inline constexpr int kWeaponSlots = 3;
 // The roster in selection order (ASSET-CATALOG §3.3): directory names that also

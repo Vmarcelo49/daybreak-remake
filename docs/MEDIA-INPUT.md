@@ -63,12 +63,12 @@ by `src/input/pin_tables.cpp`; the backend itself is implemented in
 
 | File | Owns |
 |---|---|
-| `src/audio/audio_format.h` | `detect_format` (WAV/OGG/MP3/MPEG-PS/CNV magic), `parse_wav`, `float_to_s16`, `drain_bytes`, `volume_gain` |
+| `src/audio/audio_format.h` | `detect_format` (WAV/OGG/MP3/MPEG-PS/CNV magic), `parse_wav`, `float_to_s16` |
 | `src/audio/audio.h` | `Spec` (44100/stereo/2048 — what every source already is), channel reservation (`kUiChannel/kVoiceFirst…/kSfxLast`), `Volumes` + `bus_gain`, `UnlockGate`, `Engine` contract + `NullEngine` |
-| `src/audio/audio_sdl3.h` | `to_device_spec`, `interleave_lr_s16` (MP2 1152-frame path), `may_push` unlock rule |
+| `src/audio/audio_sdl3.h` | `to_device_spec`, `may_push` unlock rule |
 | `src/movie/movie_player.{h,cpp}` | the movie itself (issue #40): pl_mpeg behind one class, YCrCb→RGBA, PCM to a sink. Replaces the deleted `src/audio/video.h` stub |
 | `src/ui/screen_opening.{h,cpp}` | scene 0x00: the recovered skip, the BGM one-shot, the 800x600 blit |
-| `src/input/input.h` | `Action` (13), `DeviceType`, `PlayerState`, `compute_edges`, `apply_deadzone` / `stick_to_digital` (deadzone 8000), `parse_script_line` |
+| `src/input/input.h` | `Action` (13), `DeviceType`, `PlayerState`, `compute_edges`, `stick_to_digital` (deadzone 8000), `parse_script_line` |
 | `src/input/input_sdl3.h` | P1 scancode table (verified against SDL 3.4.16 headers), provisional pad button table, web gamepad caveats |
 
 Design rationale: the project uses SDL3 streams rather than SDL_mixer (which has

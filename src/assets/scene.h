@@ -187,7 +187,7 @@ Scene loadStage(const std::string& stageDir, const SceneOptions& opt);
 // character's Bip01_Prop1. When no character is given the weapon is placed at the
 // origin, which is still useful for inspecting the asset on its own.
 Scene loadWeapon(const std::string& bulletDir, int slot, const Model* attachTo,
-                 const SceneOptions& opt, int propId = 0);
+                 int propId = 0);
 
 // Warms every material's texture through its SceneModel's cache and logs how many
 // resolved. Decoding is lazy (TextureCache::get), so this is diagnostics plus the
@@ -238,7 +238,7 @@ std::string joinPath(const std::string& dir, const std::string& name) {
 // Appends a model, or reports why it could not be loaded. Failures are not fatal: a
 // stage whose 07.X is absent (the common case) is still a valid stage.
 void addModel(Scene& scene, const std::string& path, const std::string& role,
-              int index, const SceneOptions& opt, bool drawable = true,
+              int index, bool drawable = true,
               StageCollisionMask collisionChannels = 0) {
     if (!fnd::assets::assetSource().exists(path)) return;
 
@@ -276,11 +276,10 @@ bool hasXExtension(const std::string& path) {
 // Appends the first ".x" directly inside `dir`, for the case where the .dat named nothing
 // usable. Bundle entries are tried first on purpose: their order is stable (bundle, then
 // table) while fs::directory_iterator's is not, and this pick ends up in captures.
-void addFirstX(Scene& scene, const std::string& dir, const std::string& role,
-               const SceneOptions& opt) {
+void addFirstX(Scene& scene, const std::string& dir, const std::string& role) {
     for (const std::string& key : fnd::assets::assetSource().listDir(dir)) {
         if (hasXExtension(key)) {
-            addModel(scene, key, role, -1, opt);
+            addModel(scene, key, role, -1);
             return;
         }
     }
@@ -289,7 +288,7 @@ void addFirstX(Scene& scene, const std::string& dir, const std::string& role,
     std::vector<std::string> names;
     for (const auto& e : fs::directory_iterator(dir, ec))
         if (hasXExtension(e.path().string())) names.push_back(e.path().string());
-    if (!names.empty()) addModel(scene, *std::min_element(names.begin(), names.end()), role, -1, opt);
+    if (!names.empty()) addModel(scene, *std::min_element(names.begin(), names.end()), role, -1);
 }
 
 void readEnv(const std::string& path, StageEnv& env) {
@@ -353,9 +352,9 @@ Scene loadCharacter(const std::string& baseDir, const std::string& character, in
         modelName = "00.X";
     }
 
-    detail::addModel(scene, detail::joinPath(dir, modelName), "character", -1, opt);
+    detail::addModel(scene, detail::joinPath(dir, modelName), "character", -1);
     if (scene.models.empty())
-        detail::addFirstX(scene, dir, "character", opt);   // differently numbered costume
+        detail::addFirstX(scene, dir, "character");   // differently numbered costume
     return scene;
 }
 
@@ -374,7 +373,7 @@ Scene loadStage(const std::string& stageDir, const SceneOptions& opt) {
             std::snprintf(buf, sizeof buf, opt.variantB ? "%02db.x" : "%02d.x", i);
             path = detail::joinPath(stageDir, buf);
         }
-        detail::addModel(scene, path, "stage", i, opt);
+        detail::addModel(scene, path, "stage", i);
     }
     if (opt.includeCollision) {
         // One probe per collision channel; the reference keeps exactly three (general,
@@ -400,7 +399,7 @@ Scene loadStage(const std::string& stageDir, const SceneOptions& opt) {
         for (const Channel& ch : kChannels) {
             const std::string path = fnd::assets::assetSource().resolve(
                 {detail::joinPath(stageDir, ch.upper), detail::joinPath(stageDir, ch.lower)});
-            if (!path.empty()) detail::addModel(scene, path, ch.role, -1, opt, false,
+            if (!path.empty()) detail::addModel(scene, path, ch.role, -1, false,
                                                 ch.channels);
         }
     }
@@ -409,14 +408,14 @@ Scene loadStage(const std::string& stageDir, const SceneOptions& opt) {
 }
 
 Scene loadWeapon(const std::string& bulletDir, int slot, const Model* attachTo,
-                 const SceneOptions& opt, int propId) {
+                 int propId) {
     Scene scene;
     scene.source = bulletDir;
 
     // A direct .X path is accepted too: weapons also ship as data/item/NN.X, and the
     // per-character table that picks between them is not parsed.
     if (fnd::assets::assetSource().exists(bulletDir)) {
-        detail::addModel(scene, bulletDir, "weapon", -1, opt);
+        detail::addModel(scene, bulletDir, "weapon", -1);
         for (SceneModel& sm : scene.models) {
             if (!attachTo) break;
             int frame = attachTo->findFrame("Bip01_Prop1");
@@ -460,7 +459,7 @@ Scene loadWeapon(const std::string& bulletDir, int slot, const Model* attachTo,
         return scene;
     }
 
-    detail::addModel(scene, detail::joinPath(bulletDir, modelName), "weapon", -1, opt);
+    detail::addModel(scene, detail::joinPath(bulletDir, modelName), "weapon", -1);
 
     // Attach to Bip01_Prop1 (primary) or Bip01_Prop2, the frames FUN_00433eb0 resolves.
     // The caller supplies the owning character's model so the frame index is resolved

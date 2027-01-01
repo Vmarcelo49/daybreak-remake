@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
         item.slotCount = 3;
         for (int i = 0; i < item.slotCount; ++i) item.slots[i].meshName = "43.x";
         const size_t capacity = scene.models.capacity();
-        check(attachItemProps(scene, item, 0, xm::SceneOptions{}) == 3,
+        check(attachItemProps(scene, item, 0) == 3,
               "all attachment slots load across scene-vector growth");
         check(scene.models.capacity() > capacity, "attachment fixture relocated the rig");
         for (size_t i = 1; i < scene.models.size(); ++i)

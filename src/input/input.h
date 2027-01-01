@@ -69,11 +69,6 @@ inline void compute_edges(PlayerState& p) {
     }
 }
 
-inline int16_t apply_deadzone(int16_t v) {
-    if (v > -kStickDeadzone && v < kStickDeadzone) return 0;
-    return v;
-}
-
 // Left-stick deflection feeds the digital directions so stick and D-pad agree
 // (remake ORs them after the same deadzone).
 inline void stick_to_digital(int16_t lx, int16_t ly, bool& left, bool& right,
