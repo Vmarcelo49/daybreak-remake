@@ -40,6 +40,7 @@ const (
 
 	hostFlagPublic    = 1 << 0
 	hostFlagAccepting = 1 << 1
+	hostFlagWatchable = 1 << 2 // its matches may be watched (feeds.go)
 
 	// List requests carry the requester's rules stamp and identify a page and a list generation.
 	// Every answer stays within the 48-byte request, so a forged source gains nothing.
@@ -54,6 +55,7 @@ const (
 	listEntryFlagRulesKnown     = 1 << 0
 	listEntryFlagRulesMatch     = 1 << 1
 	listEntryFlagAccepting      = 1 << 2
+	listEntryFlagWatchable      = 1 << 3 // a match is on and can be watched
 
 	// Search requests carry only the key and identity. Its answers are a few bytes and never
 	// cause a packet to another peer.

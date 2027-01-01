@@ -17,6 +17,7 @@ type roomListSig struct {
 	max        uint8
 	accepting  bool
 	rulesStamp uint64
+	watchable  bool
 }
 
 func listSignature(room *room) roomListSig {
@@ -154,6 +155,9 @@ func (r *rooms) listPage(game byte, rules uint64, generation uint16, page byte, 
 		entryFlags := byte(listEntryFlagRulesKnown | listEntryFlagRulesMatch)
 		if found.flags&hostFlagAccepting != 0 {
 			entryFlags |= listEntryFlagAccepting
+		}
+		if r.watchableLocked(found.code) {
+			entryFlags |= listEntryFlagWatchable
 		}
 		out.entries = append(out.entries, listEntry{
 			code:       found.code,

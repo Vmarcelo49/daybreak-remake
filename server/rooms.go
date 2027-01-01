@@ -71,6 +71,8 @@ type ipBudget struct {
 	lists       int
 	searches    int
 	relayBinds  int
+	feeds       int
+	hellos      int
 }
 
 type rooms struct {
@@ -83,6 +85,7 @@ type rooms struct {
 	listGen  map[byte]uint16
 	searches map[searchKey]*searchQueue
 	relays   map[[relayTokenSize]byte]*relaySession
+	feeds    feeds
 }
 
 func newRooms(random func() int) *rooms {
@@ -94,6 +97,7 @@ func newRooms(random func() int) *rooms {
 		listGen:  map[byte]uint16{gameDaybreak: 1, gameNightbreak: 1},
 		searches: map[searchKey]*searchQueue{},
 		relays:   map[[relayTokenSize]byte]*relaySession{},
+		feeds:    newFeeds(),
 	}
 }
 
@@ -131,7 +135,7 @@ func (r *rooms) hostWithInfo(clientID uint32, info hostInfo, secret [secretSize]
 		if players == 0 || max == 0 || players > max || max > gameMaxPlayers(info.game) {
 			return nil, failBadRequest
 		}
-		flags = info.flags & (hostFlagPublic | hostFlagAccepting)
+		flags = info.flags & (hostFlagPublic | hostFlagAccepting | hostFlagWatchable)
 	}
 	key := clientKey{game: info.game, id: clientID}
 	if existing, ok := r.byClient[key]; ok && now.Sub(existing.lastSeen) < roomLifetime {
@@ -170,6 +174,7 @@ func (r *rooms) hostWithInfo(clientID uint32, info hostInfo, secret [secretSize]
 		created.players, created.max = players, max
 	}
 	r.byCode[code] = created
+	r.forgetCodeLocked(code)
 	r.byClient[key] = created
 	// A brand-new room cannot be listed until it knows its rules; no generation change yet.
 	return created, 0
@@ -330,6 +335,7 @@ func (r *rooms) sweep(now time.Time) {
 		}
 	}
 	r.sweepSearchesLocked(now)
+	r.sweepFeedsLocked(now)
 }
 
 func (r *rooms) count() int {

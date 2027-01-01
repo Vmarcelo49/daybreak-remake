@@ -86,6 +86,30 @@ The list/search ping is deliberately labelled **server ping**: it is the host's 
 not a player-to-player ping. Search uses it as an ordering hint. Direct play is still attempted first; the relay
 is a fallback for two-player Nightbreak rooms.
 
+## Matches to watch (`feeds.go`)
+
+A Nightbreak host may send its running match here, and whoever has the room's code fetches it from here. To this server it is bytes that only
+grow (some 80 a second, 5 KB a minute); players never send to watchers. Packets begin with `DBRF`, version 1 and a kind; all numbers are little endian.
+
+| Kind | From | Content after the 6 bytes |
+|---|---|---|
+| `a` append | host | code(4) room secret(16) match number(4) offset(4) flags(1, bit 0: this is the end) bytes |
+| `A` | server | number(4) bytes it has(4) watchers(1) state(1: bit 0 ended, bit 1 refused) |
+| `w` hello | watcher | code(4) number already seen(4) nonce(4), padded to 48 bytes |
+| `W` | server | nonce(4) status(1) number(4) token(16) total(4). Status: 0 watch, 1 no match on, 2 no room, 3 not allowed, 4 full, 5 too many requests |
+| `p` poll | watcher | token(16) offset(4), padded to 48 bytes |
+| `D` | server | number(4) offset(4) total(4) state(1) up to 1100 bytes; at most 8 packets for one poll |
+| `G` | server | token(16): not known here, say hello again |
+
+- A lost packet needs no care: the host goes on from what `A` says, a watcher asks from what it has. Coming in the middle is the same thing.
+- **What is deleted, and when.** Everything is in memory. A match stays 5 minutes after its end, so that it can still be opened by the code, and goes
+  then as soon as nobody has fetched it for 15 seconds. Who keeps fetching holds it for 30 minutes at most. A watcher who has all of it stops fetching: watching slowly
+  holds nothing here. All matches together take 32 MB at most; when that is full the oldest ended ones go first. One match takes 1 MB at most.
+- A host that says nothing for 10 seconds has gone: its match ends there, and watchers are told.
+- 32 watchers a match and 512 in all; 30 new matches and 240 hellos a minute per IP address. A wrong code counts as a wrong join.
+- Only an address that shows the token it was sent gets more bytes than it sends, so a forged sender gains nothing.
+- Host flag bit 2 allows watching; list entry flag bit 3 says that a match is on and can be watched.
+
 ## Limits
 
 - 20 joins per minute and 240 host requests per minute per IP address, against guessing codes and renewal secrets.

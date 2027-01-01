@@ -70,7 +70,8 @@ func serve(ctx context.Context, conn *net.UDPConn, known *rooms, logger *serverL
 				return
 			case now := <-ticker.C:
 				known.sweep(now)
-				logger.Debugf("%d rooms", known.count())
+				matches, watchers, bytes := known.feedCount()
+				logger.Debugf("%d rooms, %d matches to watch, %d watchers, %d bytes", known.count(), matches, watchers, bytes)
 			}
 		}
 	}()
@@ -109,6 +110,13 @@ func handle(conn *net.UDPConn, known *rooms, packet []byte, from netip.AddrPort,
 			return
 		}
 		conn.WriteToUDPAddrPort(packet, endpointAddr(to))
+		return
+	}
+
+	if len(packet) >= len(feedMagic) && [4]byte(packet[:4]) == feedMagic {
+		for _, answer := range known.feedRequest(ip, packet, public, now) {
+			send(from, answer)
+		}
 		return
 	}
 
